@@ -1,5 +1,6 @@
 import type { Carrera } from '../logica/carrera';
 import type { Partida } from '../datos/partida';
+import { alPulsar, pantallaCambio } from './botones';
 import { NIVEL_MAXIMO, precioSiguiente, type ClaveMejora } from '../logica/mejoras';
 
 export type Pantalla = 'inicio' | 'carrera' | 'pausa' | 'resultado' | 'taller';
@@ -18,8 +19,11 @@ const MEJORAS: { clave: ClaveMejora; nombre: string; efecto: string }[] = [
   { clave: 'termo', nombre: 'Termo de tinto', efecto: 'El turbo del tinto dura más' },
 ];
 
-export const verPantalla = (p: Pantalla) => (document.body.dataset.pantalla = p);
-export const alTocar = (id: string, hacer: () => void) => el(id).addEventListener('click', hacer);
+export function verPantalla(p: Pantalla): void {
+  document.body.dataset.pantalla = p;
+  pantallaCambio();
+}
+export const alTocar = (id: string, hacer: () => void) => alPulsar(el(id), hacer);
 
 export function pintarInicio(p: Partida): void {
   texto('i-record', metros(p.record));
@@ -120,7 +124,7 @@ export function pintarTaller(p: Partida, comprar: (c: ClaveMejora) => void): voi
         'aria-label',
         precio === null ? `${nombre}: nivel máximo` : `Mejorar ${nombre} por ${precio} buñuelos`,
       );
-      b.addEventListener('click', () => comprar(clave));
+      alPulsar(b, () => comprar(clave));
       caja.append(b);
       return caja;
     }),

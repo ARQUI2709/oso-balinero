@@ -1,7 +1,6 @@
 import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource-variable/baloo-2/index.css';
 import './interfaz/estilo.css';
-import { registerSW } from 'virtual:pwa-register';
 import { abrirAlmacen, guardarPartida, leerPartida } from './datos/partida';
 import { Escena } from './interfaz/escena';
 import { escucharGestos } from './interfaz/gestos';
@@ -27,7 +26,6 @@ let carrera = nuevaCarrera();
 let pendiente = 0;
 let tiempoFin = 0;
 let girado = 0;
-let versionNueva: (() => void) | null = null;
 
 function nuevaCarrera(): Carrera {
   return new Carrera(Math.floor(Math.random() * 2 ** 31), partida.mejoras);
@@ -41,7 +39,6 @@ function ir(p: ui.Pantalla): void {
 }
 
 function irInicio(): void {
-  if (versionNueva) return versionNueva();
   carrera = nuevaCarrera();
   escena.reiniciar(true);
   ui.pintarInicio(partida);
@@ -239,13 +236,29 @@ ui.pintarSonido(partida.sonido, partida.musica);
 ui.sugerirInstalar();
 ir('inicio');
 
-// Las versiones nuevas se aplican al volver al inicio, nunca en plena bajada
-const actualizar = registerSW({
-  onNeedRefresh() {
-    versionNueva = () => void actualizar(true);
-    if (pantalla === 'inicio') versionNueva();
-  },
-});
+// Cualquier toque despierta el sonido: iPhone lo duerme al salir de la app
+document.addEventListener('touchend', () => sonido.despertar(), { passive: true });
+
+/**
+ * La versión nueva se descarga sola y queda lista para la próxima vez que se
+ * abra. Nunca interrumpe: solo recarga con la app en segundo plano y sin partida.
+ */
+async function mantenerAlDia(): Promise<void> {
+  if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
+  const yaInstalada = navigator.serviceWorker.controller !== null;
+  let lista = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => (lista = yaInstalada));
+  try {
+    const registro = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void registro.update().catch(() => {});
+      else if (lista && pantalla !== 'carrera' && pantalla !== 'pausa') location.reload();
+    });
+  } catch {
+    // Sin instalación el juego funciona igual, solo que necesita internet
+  }
+}
+void mantenerAlDia();
 
 if (import.meta.env.DEV && location.hash === '#prueba') {
   Object.assign(window, {

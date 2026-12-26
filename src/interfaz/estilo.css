@@ -186,9 +186,18 @@ h1 span:first-child {
   background: #efdcb4;
   text-decoration: line-through 2px;
 }
+.boton.oprimido,
 .boton:active {
   transform: translateY(3px);
   box-shadow: 0 1px 0 rgba(46, 26, 20, 0.6);
+}
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#b-pausa.oprimido,
+.mejora button.oprimido {
+  transform: scale(0.92);
 }
 button:focus-visible {
   outline: 3px solid var(--azul);
@@ -438,6 +447,7 @@ button:focus-visible {
   max-height: 100%;
   overflow-y: auto;
   touch-action: pan-y;
+  overscroll-behavior: contain;
   display: grid;
   gap: 13px;
   padding: 40px 20px 24px;

@@ -6,8 +6,14 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 900 },
   plugins: [
     VitePWA({
-      registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,png,ico,woff2}'] },
+      registerType: 'autoUpdate',
+      injectRegister: false,
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,png,ico,woff2}'],
+      },
       manifest: {
         name: 'Oso Balinero',
         short_name: 'Oso Balinero',
