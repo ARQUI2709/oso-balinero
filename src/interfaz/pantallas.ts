@@ -26,12 +26,17 @@ export function pintarInicio(p: Partida): void {
   texto('i-bunuelos', numero.format(p.bunuelos));
 }
 
-export function pintarSonido(activo: boolean): void {
-  for (const id of ['b-sonido', 'b-sonido2']) {
-    texto(id, `Sonido: ${activo ? 'sí' : 'no'}`);
-    el(id).setAttribute('aria-pressed', String(activo));
-  }
+export function pintarSonido(efectos: boolean, musica: boolean): void {
+  for (const id of ['b-sonido', 'b-sonido2']) el(id).setAttribute('aria-pressed', String(efectos));
+  for (const id of ['b-musica', 'b-musica2']) el(id).setAttribute('aria-pressed', String(musica));
 }
+
+function repetirAnimacion(e: HTMLElement): void {
+  e.classList.remove('ver');
+  void e.offsetWidth; // obliga al navegador a empezarla de nuevo
+  e.classList.add('ver');
+}
+export const golpe = () => repetirAnimacion(el('golpe'));
 
 let turboMayor = 1;
 export function pintarHud(c: Carrera): void {
@@ -48,16 +53,12 @@ export function pintarHud(c: Carrera): void {
   el('h-turbo').classList.toggle('ver', conTurbo);
   el('velocidad').classList.toggle('ver', conTurbo);
   if (conTurbo)
-    (el('h-turbo').firstElementChild as HTMLElement).style.transform =
-      `scaleX(${c.turbo / turboMayor})`;
+    el('h-turbo').querySelector('i')!.style.transform = `scaleX(${c.turbo / turboMayor})`;
 }
 
 export function avisar(mensaje: string): void {
-  const a = el('aviso');
-  a.textContent = mensaje;
-  a.classList.remove('ver');
-  void a.offsetWidth; // reinicia la animación
-  a.classList.add('ver');
+  el('aviso').textContent = mensaje;
+  repetirAnimacion(el('aviso'));
 }
 
 export function pista(mensaje: string | null): void {
@@ -72,7 +73,7 @@ export function pintarResultado(
   guardado: boolean,
 ): void {
   texto('r-titulo', nuevoRecord ? '¡Nuevo récord!' : 'Se acabaron las balineras');
-  texto('r-distancia', metros(c.s));
+  contarHasta('r-distancia', c.s);
   const v = c.volteretas;
   texto(
     'r-record',
@@ -84,6 +85,19 @@ export function pintarResultado(
       (v ? ` y diste ${v} ${v === 1 ? 'voltereta' : 'volteretas'}.` : '.') +
       (guardado ? '' : ' El teléfono no dejó guardar el progreso.'),
   );
+}
+
+/** Los metros suben contando, para que el resultado se saboree. */
+function contarHasta(id: string, meta: number): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return texto(id, metros(meta));
+  const desde = performance.now();
+  const paso = (ahora: number) => {
+    const t = Math.min(1, Math.max(0, (ahora - desde) / 700));
+    texto(id, metros(meta * (1 - (1 - t) ** 3)));
+    if (t < 1 && document.body.dataset.pantalla === 'resultado') requestAnimationFrame(paso);
+  };
+  texto(id, metros(0));
+  requestAnimationFrame(paso);
 }
 
 export function pintarTaller(p: Partida, comprar: (c: ClaveMejora) => void): void {

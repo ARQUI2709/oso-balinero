@@ -1,230 +1,25 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RAMPA } from '../logica/constantes';
-import { matBrillo, matMate, matMetal, pieza, unir } from './material';
+import { pieza, unir } from './material';
 
-const PI = Math.PI;
-const esfera = (d = 20) => new THREE.SphereGeometry(1, d, Math.round(d * 0.7));
-const cil = (a: number, b: number, h: number, n = 14, abierto = false) =>
+export const PI = Math.PI;
+export const esfera = (d = 20) => new THREE.SphereGeometry(1, d, Math.round(d * 0.7));
+export const cil = (a: number, b: number, h: number, n = 14, abierto = false) =>
   new THREE.CylinderGeometry(a, b, h, n, 1, abierto);
-const caja = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
-const redonda = (x: number, y: number, z: number, r = 0.05) =>
+export const caja = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
+export const redonda = (x: number, y: number, z: number, r = 0.05) =>
   new RoundedBoxGeometry(x, y, z, 2, r);
-const malla = (piezas: THREE.BufferGeometry[], mat: THREE.Material = matBrillo) => {
-  const m = new THREE.Mesh(unir(piezas), mat);
-  m.frustumCulled = false;
-  return m;
-};
 
-const PELO = 0x2e211d;
-const PELO_CLARO = 0x46332b;
-const CREMA = 0xf6e3bd;
-const ROJO = 0xd8322a;
-const MOSTAZA = 0xf7b32b;
-const AZUL = 0x1f5fa8;
-const MADERA = 0xc98a4b;
-const MADERA_OSCURA = 0x96602f;
+export const PELO = 0x2f1f18;
+export const PELO_CLARO = 0x4d3528;
+export const CREMA = 0xf6e3bd;
+export const ROJO = 0xd8322a;
+export const MOSTAZA = 0xf7b32b;
+export const AZUL = 0x1f5fa8;
+export const MADERA = 0xc98a4b;
+export const MADERA_OSCURA = 0x96602f;
 const GUADUA = 0xb9b04e;
-
-export interface Personaje {
-  raiz: THREE.Group;
-  oso: THREE.Group;
-  cabeza: THREE.Group;
-  brazos: THREE.Group;
-  ruana: THREE.Mesh;
-  eje: THREE.Group;
-  ruedas: THREE.Object3D[];
-}
-
-/** El oso sentado en su carro. Mira hacia -z. */
-export function crearPersonaje(): Personaje {
-  const raiz = new THREE.Group();
-
-  // --- Carro
-  const tablas: THREE.BufferGeometry[] = [];
-  for (let i = -1; i <= 1; i++)
-    tablas.push(
-      pieza(redonda(0.42, 0.11, 2.1, 0.03), i ? MADERA : 0xdaa062, { p: [i * 0.44, 0.44, 0.1] }),
-    );
-  tablas.push(pieza(redonda(1.5, 0.12, 0.2, 0.03), MADERA_OSCURA, { p: [0, 0.34, 0.85] }));
-  // Espaldar pintado como una chiva
-  tablas.push(
-    pieza(redonda(1.36, 0.5, 0.1, 0.04), ROJO, { p: [0, 0.72, 1.12], r: [0.16, 0, 0] }),
-    pieza(caja(1.36, 0.07, 0.12), MOSTAZA, { p: [0, 0.93, 1.155], r: [0.16, 0, 0] }),
-    pieza(caja(1.36, 0.07, 0.12), AZUL, { p: [0, 0.54, 1.09], r: [0.16, 0, 0] }),
-  );
-  for (let i = -2; i <= 2; i++)
-    tablas.push(
-      pieza(caja(0.17, 0.17, 0.03), i % 2 ? MOSTAZA : CREMA, {
-        p: [i * 0.26, 0.735, 1.18],
-        r: [0.16, 0, PI / 4],
-      }),
-    );
-  raiz.add(malla(tablas));
-
-  // --- Balineras
-  const rueda = () => {
-    const n: THREE.BufferGeometry[] = [
-      pieza(new THREE.TorusGeometry(0.235, 0.055, 8, 24), 0xc9d2da, {
-        r: [0, PI / 2, 0],
-        e: [1.9, 1, 1],
-      }),
-      pieza(new THREE.TorusGeometry(0.115, 0.04, 8, 18), 0xa7b1bb, {
-        r: [0, PI / 2, 0],
-        e: [1.9, 1, 1],
-      }),
-      pieza(cil(0.08, 0.08, 0.24, 10), 0x5b4a3c, { r: [0, 0, PI / 2] }),
-    ];
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * PI * 2;
-      n.push(
-        pieza(esfera(8), 0xffffff, { p: [0, Math.sin(a) * 0.175, Math.cos(a) * 0.175], e: 0.045 }),
-      );
-    }
-    return malla(n, matMetal);
-  };
-  const ruedas: THREE.Object3D[] = [];
-  const eje = new THREE.Group();
-  eje.position.set(0, 0.3, -0.85);
-  eje.add(malla([pieza(redonda(1.7, 0.14, 0.24, 0.04), ROJO)]));
-  for (const x of [-0.88, 0.88]) {
-    const a = rueda();
-    a.position.set(x, 0, 0);
-    eje.add(a);
-    const b = rueda();
-    b.position.set(x * 0.95, 0.3, 0.85);
-    raiz.add(b);
-    ruedas.push(a, b);
-  }
-  raiz.add(eje);
-
-  // --- Oso
-  const oso = new THREE.Group();
-  oso.position.y = 0.5;
-  raiz.add(oso);
-  const cuerpo = [
-    pieza(esfera(), PELO, { p: [0, 0.52, 0.32], e: [0.62, 0.62, 0.56] }),
-    pieza(esfera(10), PELO_CLARO, { p: [0, 0.3, 0.88], e: 0.13 }),
-  ];
-  for (const x of [-1, 1]) {
-    cuerpo.push(
-      pieza(new THREE.CapsuleGeometry(0.2, 0.62, 5, 12), PELO, {
-        p: [x * 0.36, 0.22, -0.42],
-        r: [PI / 2 + 0.06, 0, x * 0.1],
-      }),
-      pieza(esfera(14), PELO, { p: [x * 0.4, 0.3, -0.92], e: [0.2, 0.27, 0.15] }),
-      pieza(esfera(12), 0xb98d68, { p: [x * 0.4, 0.29, -1.02], e: [0.12, 0.16, 0.07] }),
-    );
-  }
-  oso.add(malla(cuerpo));
-
-  // Ruana: franjas que caen desde el cuello
-  const franjas: [number, THREE.ColorRepresentation][] = [
-    [0.1, ROJO],
-    [0.42, ROJO],
-    [0.52, MOSTAZA],
-    [0.6, AZUL],
-    [0.7, MOSTAZA],
-    [0.92, ROJO],
-    [1, CREMA],
-  ];
-  const radio = (t: number) => 0.27 + 0.53 * Math.pow(t, 0.62);
-  const alto = (t: number) => 1.2 - 0.68 * Math.pow(t, 1.35);
-  const paño: THREE.BufferGeometry[] = [];
-  let t0 = 0;
-  for (const [t1, color] of franjas) {
-    const pasos = Math.max(1, Math.round((t1 - t0) / 0.1));
-    for (let i = 0; i < pasos; i++) {
-      const a = t0 + ((t1 - t0) * i) / pasos;
-      const b = t0 + ((t1 - t0) * (i + 1)) / pasos;
-      paño.push(
-        pieza(cil(radio(a), radio(b), alto(a) - alto(b), 28, true), color, {
-          p: [0, (alto(a) + alto(b)) / 2, 0],
-        }),
-      );
-    }
-    t0 = t1;
-  }
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * PI * 2;
-    paño.push(
-      pieza(cil(0.022, 0.012, 0.12, 5), CREMA, {
-        p: [Math.sin(a) * 0.8, 0.47, Math.cos(a) * 0.8],
-      }),
-    );
-  }
-  const ruana = malla(paño, matMate);
-  ruana.position.z = 0.28;
-  oso.add(ruana);
-
-  const brazos = new THREE.Group();
-  brazos.position.set(0, 0.88, 0.1);
-  const ramas: THREE.BufferGeometry[] = [];
-  for (const x of [-1, 1])
-    ramas.push(
-      pieza(new THREE.CapsuleGeometry(0.15, 0.5, 5, 12), PELO, {
-        p: [x * 0.52, -0.14, -0.36],
-        r: [PI / 2 - 0.45, 0, x * 0.12],
-      }),
-      pieza(esfera(12), PELO_CLARO, { p: [x * 0.47, -0.27, -0.72], e: 0.17 }),
-    );
-  brazos.add(malla(ramas));
-  oso.add(brazos);
-
-  // Cabeza
-  const cabeza = new THREE.Group();
-  cabeza.position.set(0, 1.5, 0.22);
-  const c: THREE.BufferGeometry[] = [
-    pieza(esfera(26), PELO, { e: [0.53, 0.48, 0.49] }),
-    pieza(esfera(18), CREMA, { p: [0, -0.2, -0.36], e: [0.27, 0.2, 0.25] }),
-    pieza(esfera(18), CREMA, { p: [0, -0.36, -0.12], e: [0.34, 0.16, 0.3] }),
-    pieza(esfera(12), 0x17100e, { p: [0, -0.1, -0.6], e: [0.1, 0.07, 0.06] }),
-    pieza(new THREE.TorusGeometry(0.11, 0.018, 6, 14, PI), 0x3a1712, {
-      p: [0, -0.2, -0.595],
-      r: [0.25, 0, PI],
-    }),
-    pieza(esfera(12), CREMA, { p: [0, 0.12, -0.43], e: [0.07, 0.16, 0.06] }),
-  ];
-  for (const x of [-1, 1]) {
-    c.push(
-      pieza(esfera(14), PELO, { p: [x * 0.47, 0.22, 0.06], e: [0.17, 0.18, 0.1] }),
-      pieza(esfera(12), 0xb98d68, { p: [x * 0.48, 0.21, -0.02], e: [0.1, 0.11, 0.06] }),
-      // Los anteojos que le dan el nombre
-      pieza(new THREE.TorusGeometry(0.165, 0.052, 8, 22), CREMA, {
-        p: [x * 0.21, 0.05, -0.425],
-        r: [0, x * -0.42, 0],
-      }),
-      pieza(esfera(16), 0xffffff, { p: [x * 0.2, 0.05, -0.405], e: [0.125, 0.14, 0.07] }),
-      pieza(esfera(12), 0x1c120e, { p: [x * 0.185, 0.04, -0.46], e: [0.072, 0.085, 0.035] }),
-      pieza(esfera(8), 0xffffff, { p: [x * 0.185 + 0.025, 0.075, -0.492], e: 0.022 }),
-    );
-  }
-  // Sombrero aguadeño
-  const ala = new THREE.TorusGeometry(0.62, 0.035, 6, 32);
-  c.push(
-    pieza(cil(0.42, 0.63, 0.07, 32), 0xfff6e0, { p: [0, 0.36, 0.03], r: [-0.08, 0, 0] }),
-    pieza(ala, 0xf1e4c4, { p: [0, 0.335, 0.03], r: [PI / 2 - 0.08, 0, 0] }),
-    pieza(cil(0.33, 0.4, 0.32, 26), 0xfff6e0, { p: [0, 0.53, 0.02], r: [-0.08, 0, 0] }),
-    pieza(cil(0.385, 0.41, 0.1, 26), 0x211a18, { p: [0, 0.43, 0.025], r: [-0.08, 0, 0] }),
-    pieza(esfera(18), 0xfff6e0, { p: [0, 0.68, 0.01], e: [0.33, 0.07, 0.33] }),
-  );
-  cabeza.add(malla(c));
-  oso.add(cabeza);
-
-  // Cuerda para timonear
-  const cuerdas: THREE.BufferGeometry[] = [];
-  for (const x of [-1, 1]) {
-    const curva = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(x * 0.46, 1.1, -0.68),
-      new THREE.Vector3(x * 0.72, 0.62, -0.75),
-      new THREE.Vector3(x * 0.72, 0.38, -0.92),
-    );
-    cuerdas.push(pieza(new THREE.TubeGeometry(curva, 8, 0.024, 5), 0xead9ac));
-  }
-  raiz.add(malla(cuerdas, matMate));
-
-  return { raiz, oso, cabeza, brazos, ruana, eje, ruedas };
-}
 
 // ------------------------------------------------------------------ Objetos del camino
 
@@ -261,36 +56,55 @@ export function geoHueco() {
   return unir(g);
 }
 
-/** Vaca blanco orejinegro, la raza criolla de la zona cafetera. */
+/** Vaca criolla: cuerpo largo, cachos, orejas negras y manchas. Mira hacia -x. */
 export function geoVaca() {
   const B = 0xfffaf0;
-  const N = 0x1f1b1a;
+  const N = 0x2a2422;
+  const R = 0xf0a59c;
   const g = [
-    pieza(new THREE.CapsuleGeometry(0.46, 0.95, 8, 18), B, {
-      p: [0, 1.12, 0],
-      r: [0, 0, PI / 2],
-      e: [1, 1, 0.95],
+    pieza(new RoundedBoxGeometry(1.75, 0.84, 0.8, 5, 0.32), B, { p: [0.06, 1.08, 0] }),
+    pieza(esfera(16), B, { p: [-0.62, 1.16, 0], e: [0.46, 0.44, 0.39] }),
+    pieza(new THREE.CapsuleGeometry(0.21, 0.36, 5, 12), B, {
+      p: [-0.92, 1.38, 0],
+      r: [0, 0, 0.85],
     }),
-    pieza(esfera(16), B, { p: [-0.98, 1.5, 0], e: [0.32, 0.29, 0.27] }),
-    pieza(esfera(14), N, { p: [-1.24, 1.42, 0], e: [0.17, 0.17, 0.2] }),
-    pieza(new THREE.CapsuleGeometry(0.2, 0.3, 5, 10), B, { p: [-0.75, 1.35, 0], r: [0, 0, 0.9] }),
-    pieza(cil(0.03, 0.03, 0.7, 6), B, { p: [0.98, 1.05, 0], r: [0, 0, 0.12] }),
-    pieza(esfera(8), N, { p: [1.02, 0.68, 0], e: [0.08, 0.14, 0.08] }),
-    pieza(esfera(10), 0xf2a9a0, { p: [0.4, 0.7, 0], e: [0.2, 0.13, 0.18] }),
+    pieza(new RoundedBoxGeometry(0.5, 0.42, 0.42, 4, 0.17), B, {
+      p: [-1.2, 1.62, 0],
+      r: [0, 0, 0.18],
+    }),
+    pieza(new RoundedBoxGeometry(0.3, 0.3, 0.4, 4, 0.13), R, {
+      p: [-1.45, 1.51, 0],
+      r: [0, 0, 0.18],
+    }),
+    pieza(cil(0.035, 0.025, 0.72, 6), B, { p: [0.98, 1.02, 0], r: [0, 0, 0.14] }),
+    pieza(esfera(8), N, { p: [1.04, 0.64, 0], e: [0.08, 0.15, 0.08] }),
+    pieza(esfera(10), R, { p: [0.48, 0.68, 0], e: [0.22, 0.14, 0.2] }),
+    // Manchas
+    pieza(esfera(14), N, { p: [0.42, 1.2, 0.3], e: [0.34, 0.27, 0.13] }),
+    pieza(esfera(14), N, { p: [-0.3, 1.02, 0.33], e: [0.2, 0.17, 0.09] }),
+    pieza(esfera(14), N, { p: [0.15, 1.4, -0.12], e: [0.4, 0.13, 0.3] }),
+    pieza(esfera(14), N, { p: [-0.36, 1.1, -0.33], e: [0.3, 0.24, 0.1] }),
+    pieza(esfera(14), N, { p: [0.62, 1.05, -0.32], e: [0.24, 0.26, 0.11] }),
   ];
   for (const z of [-1, 1]) {
     g.push(
-      pieza(esfera(10), N, { p: [-0.88, 1.6, z * 0.34], e: [0.09, 0.09, 0.2], r: [z * 0.3, 0, 0] }),
-      pieza(new THREE.ConeGeometry(0.05, 0.24, 8), 0xd9c7a0, {
-        p: [-0.95, 1.84, z * 0.17],
-        r: [z * 0.4, 0, 0],
+      pieza(esfera(10), N, {
+        p: [-1.05, 1.72, z * 0.36],
+        e: [0.09, 0.09, 0.2],
+        r: [z * 0.35, 0, 0],
       }),
-      pieza(esfera(8), N, { p: [-1.13, 1.58, z * 0.2], e: 0.05 }),
+      pieza(new THREE.ConeGeometry(0.055, 0.3, 8), 0xe6d5ac, {
+        p: [-1.1, 1.92, z * 0.17],
+        r: [z * 0.35, 0, 0.2],
+      }),
+      pieza(esfera(10), 0xffffff, { p: [-1.33, 1.7, z * 0.19], e: [0.07, 0.08, 0.05] }),
+      pieza(esfera(8), 0x17100e, { p: [-1.36, 1.7, z * 0.215], e: [0.045, 0.055, 0.035] }),
+      pieza(esfera(6), 0xa85d58, { p: [-1.6, 1.53, z * 0.09], e: 0.032 }),
     );
-    for (const x of [-0.5, 0.5])
+    for (const x of [-0.56, 0.68])
       g.push(
-        pieza(cil(0.11, 0.09, 0.6, 10), B, { p: [x, 0.42, z * 0.24] }),
-        pieza(cil(0.1, 0.11, 0.14, 10), N, { p: [x, 0.07, z * 0.24] }),
+        pieza(cil(0.13, 0.095, 0.6, 12), B, { p: [x, 0.46, z * 0.25] }),
+        pieza(cil(0.1, 0.12, 0.17, 12), N, { p: [x, 0.085, z * 0.25] }),
       );
   }
   return unir(g);
@@ -385,20 +199,59 @@ export function geoBunuelo() {
     );
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  const g = pieza(b, 0xf0a030, { e: 0.36 });
+  const g = pieza(b, 0xf2a02c, { e: 0.37 });
   const luz = pieza(esfera(8), 0xffe09a, { p: [-0.13, 0.2, 0.23], e: [0.08, 0.06, 0.05] });
   return unir([g, luz]);
 }
 
+/** Taza grande de tinto con su plato, vista desde atrás del oso. */
 export function geoTinto() {
+  const perfil = [
+    [0.2, -0.36],
+    [0.34, -0.3],
+    [0.44, -0.08],
+    [0.49, 0.3],
+    [0.46, 0.33],
+    [0.42, 0.28],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
   return unir([
-    pieza(cil(0.42, 0.31, 0.62, 20), 0xfffaf0, { p: [0, 0, 0] }),
-    pieza(cil(0.395, 0.375, 0.13, 20), ROJO, { p: [0, 0.02, 0], e: [1, 1, 1] }),
-    pieza(cil(0.36, 0.36, 0.03, 20), 0x3b1d10, { p: [0, 0.315, 0] }),
-    pieza(new THREE.TorusGeometry(0.17, 0.055, 8, 16), 0xfffaf0, { p: [0.46, 0, 0] }),
-    pieza(cil(0.6, 0.45, 0.07, 22), 0xfffaf0, { p: [0, -0.35, 0] }),
-    pieza(new THREE.TorusGeometry(0.76, 0.045, 6, 30), 0xffd23f, { p: [0, 0, 0] }),
+    pieza(new THREE.LatheGeometry(perfil, 28), 0xfffaf0),
+    pieza(cil(0.472, 0.435, 0.16, 28, true), ROJO, { p: [0, 0.03, 0], e: 1.012 }),
+    pieza(cil(0.43, 0.43, 0.02, 28), 0x4a2413, { p: [0, 0.25, 0] }),
+    pieza(new THREE.TorusGeometry(0.33, 0.03, 6, 24), 0xa9683a, {
+      p: [0, 0.26, 0],
+      r: [PI / 2, 0, 0],
+      e: [1, 1, 0.4],
+    }),
+    pieza(new THREE.TorusGeometry(0.18, 0.06, 10, 20), 0xfffaf0, { p: [0.55, 0, 0] }),
+    pieza(cil(0.72, 0.5, 0.07, 30), 0xfffaf0, { p: [0, -0.4, 0] }),
+    pieza(new THREE.TorusGeometry(0.71, 0.03, 6, 30), ROJO, {
+      p: [0, -0.37, 0],
+      r: [PI / 2, 0, 0],
+    }),
   ]);
+}
+
+/** Rayo amarillo que flota sobre el tinto: el mismo dibujo del turbo en pantalla. */
+export function geoRayo() {
+  const f = new THREE.Shape(
+    [
+      [0.1, 0.62],
+      [-0.34, -0.06],
+      [-0.04, -0.06],
+      [-0.14, -0.62],
+      [0.34, 0.12],
+      [0.03, 0.12],
+    ].map(([x, y]) => new THREE.Vector2(x, y)),
+  );
+  const g = new THREE.ExtrudeGeometry(f, {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelSize: 0.045,
+    bevelThickness: 0.045,
+    bevelSegments: 2,
+  });
+  return unir([pieza(g, 0xffd02e, { p: [0, 0, -0.06] })]);
 }
 
 // ------------------------------------------------------------------ Paisaje
@@ -584,4 +437,67 @@ export function geoCerca() {
     pieza(cil(0.06, 0.06, 3, 6), 0xc9c062, { p: [0, 0.98, -1.5], r: [PI / 2, 0, 0] }),
     pieza(cil(0.06, 0.06, 3, 6), 0xc9c062, { p: [0, 0.52, -1.5], r: [PI / 2, 0, 0] }),
   ]);
+}
+
+/** Cuerda de banderines de lado a lado, como en las fiestas del pueblo. */
+export function geoBanderines() {
+  const colores = [ROJO, MOSTAZA, 0x2f8f5b, AZUL, 0xe8588a, CREMA];
+  const g: THREE.BufferGeometry[] = [];
+  const alto = (x: number) => 9.2 + (x / 7.6) ** 2 * 1.9;
+  for (const x of [-7.6, 7.6])
+    g.push(
+      pieza(cil(0.1, 0.13, 11.4, 9), GUADUA, { p: [x, 5.6, 0] }),
+      pieza(esfera(10), ROJO, { p: [x, 11.35, 0], e: 0.17 }),
+    );
+  const n = 22;
+  for (let i = 0; i < n; i++) {
+    const a = -7.6 + (15.2 * i) / n;
+    const b = -7.6 + (15.2 * (i + 1)) / n;
+    const m = (a + b) / 2;
+    const inclina = Math.atan2(alto(b) - alto(a), b - a);
+    g.push(
+      pieza(cil(0.02, 0.02, Math.hypot(b - a, alto(b) - alto(a)), 5), 0xfff6e6, {
+        p: [m, alto(m), 0],
+        r: [0, 0, PI / 2 + inclina],
+      }),
+    );
+    const f = new THREE.Shape([
+      new THREE.Vector2(-0.28, 0),
+      new THREE.Vector2(0.28, 0),
+      new THREE.Vector2(0, -0.78),
+    ]);
+    g.push(
+      pieza(new THREE.ShapeGeometry(f), colores[i % colores.length], {
+        p: [m, alto(m), 0],
+        r: [(i % 3) * 0.16 - 0.16, 0, inclina],
+      }),
+    );
+  }
+  return unir(g);
+}
+
+/** Mata de pasto con flores para la orilla del camino. */
+export function geoMata(flor: number) {
+  const g: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.7;
+    const c = new THREE.ConeGeometry(0.055, 0.5 + (i % 3) * 0.13, 4);
+    g.push(
+      pieza(c, i % 2 ? 0x5fa83d : 0x86c955, {
+        p: [Math.sin(a) * 0.17, 0.25, Math.cos(a) * 0.17],
+        r: [Math.cos(a) * 0.42, 0, -Math.sin(a) * 0.42],
+      }),
+    );
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.7 + 0.4;
+    const x = Math.sin(a) * 0.26;
+    const z = Math.cos(a) * 0.26;
+    const y = 0.5 + (i % 2) * 0.13;
+    g.push(
+      pieza(new THREE.IcosahedronGeometry(1, 1), flor, { p: [x, y, z], e: [0.1, 0.07, 0.1] }),
+      pieza(new THREE.IcosahedronGeometry(1, 0), 0xffe27a, { p: [x, y + 0.055, z], e: 0.045 }),
+    );
+  }
+  return unir(g);
 }

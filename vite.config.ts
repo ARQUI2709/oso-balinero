@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,png,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,ico,woff2}'] },
       manifest: {
         name: 'Oso Balinero',
         short_name: 'Oso Balinero',
@@ -18,9 +18,14 @@ export default defineConfig({
         background_color: '#2f9be0',
         theme_color: '#2f9be0',
         icons: [
-          { src: 'icono-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icono-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icono-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          {
+            src: 'icono-adaptable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
     }),

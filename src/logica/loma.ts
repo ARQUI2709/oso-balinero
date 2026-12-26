@@ -38,7 +38,7 @@ export class Loma {
   objetos: Objeto[] = [];
   private azar: () => number;
   private siguiente = 48;
-  private proximoTinto = 170;
+  private proximoTinto = 110;
   private filasSinRampa = 0;
   private libreAnterior = 1;
   private id = 0;
@@ -96,10 +96,11 @@ export class Loma {
       const j = Math.floor(this.azar() * (i + 1));
       [otros[i], otros[j]] = [otros[j], otros[i]];
     }
+    // La fila va un poco corrida, para que no exista una línea segura entre carriles
+    const corrida = (this.azar() - 0.5) * 0.7;
     for (const carril of otros.slice(0, ocupados)) {
       const r = this.azar();
-      // Un poco corridos, para que no exista una línea segura entre carriles
-      const x = CARRILES[carril] + (this.azar() - 0.5) * 0.7;
+      const x = CARRILES[carril] + corrida;
       if (r < 0.38) this.poner('hueco', s, x);
       else if (r < 0.7) {
         const camina = ocupados === 1 && Math.abs(carril - libre) > 1 && this.azar() < 0.6;
@@ -114,8 +115,13 @@ export class Loma {
 
     const hueco = Math.max(16, v * (1.3 - dificultad * 0.35));
     if (s > this.proximoTinto) {
-      this.poner('tinto', s + hueco / 2, CARRILES[Math.floor(this.azar() * 4)], 0.75);
-      this.proximoTinto = s + 260 + this.azar() * 160;
+      // Va en el carril libre y con un caminito de buñuelos que lleva hasta él
+      const donde = s + hueco / 2 + 7;
+      for (const d of [6.6, 4.4, 2.2]) this.poner('bunuelo', donde - d, CARRILES[libre], 0.7);
+      this.poner('tinto', donde, CARRILES[libre], 0.75);
+      this.proximoTinto = s + 240 + this.azar() * 140;
+      this.siguiente = s + hueco + 14;
+      return;
     }
     this.siguiente = s + hueco;
   }

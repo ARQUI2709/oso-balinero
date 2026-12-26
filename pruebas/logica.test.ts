@@ -3,6 +3,7 @@ import { Carrera, caeDerecho, type Suceso } from '../src/logica/carrera';
 import { CARRILES, MEDIO_ANCHO, RAMPA, VIDAS } from '../src/logica/constantes';
 import { Loma, xEn, type Clase, type Objeto } from '../src/logica/loma';
 import { NIVEL_MAXIMO, PRECIOS, comprar, precioSiguiente } from '../src/logica/mejoras';
+import { SECCION_A, SECCION_B, crearPartitura, leerCompas } from '../src/logica/partitura';
 import { guardarPartida, leerPartida, partidaNueva } from '../src/datos/partida';
 
 const CERO = { balineras: 0, timon: 0, termo: 0 };
@@ -228,5 +229,45 @@ describe('partida guardada', () => {
       },
     };
     expect(guardarPartida(lleno, partidaNueva())).toBe(false);
+  });
+});
+
+describe('música', () => {
+  it('cada compás suma exactamente ocho corcheas', () => {
+    for (const [, m] of [...SECCION_A, ...SECCION_B])
+      expect(
+        leerCompas(m).reduce((t, n) => t + n.corcheas, 0),
+        m,
+      ).toBe(8);
+  });
+  it('todas las notas van en orden, dentro de la vuelta y en sol mayor', () => {
+    const { notas, dura } = crearPartitura();
+    const escala = [0, 2, 4, 6, 7, 9, 11];
+    notas.forEach((n, i) => {
+      if (i) expect(n.t).toBeGreaterThanOrEqual(notas[i - 1].t);
+      expect(n.t).toBeGreaterThanOrEqual(0);
+      expect(n.t).toBeLessThan(dura);
+      if (n.tono) expect(escala).toContain(n.tono % 12);
+    });
+    expect(dura).toBeGreaterThan(60);
+  });
+});
+
+describe('tinto', () => {
+  it('siempre lleva un caminito de buñuelos y no queda dentro de un obstáculo', () => {
+    for (let semilla = 1; semilla <= 20; semilla++) {
+      const l = new Loma(semilla);
+      l.actualizar(0, 3000);
+      const tintos = l.objetos.filter((o) => o.clase === 'tinto');
+      expect(tintos.length).toBeGreaterThan(5);
+      for (const t of tintos) {
+        const cerca = l.objetos.filter((o) => Math.abs(o.s - t.s) < 7);
+        expect(
+          cerca.filter((o) => o.clase === 'bunuelo' && o.x === t.x).length,
+        ).toBeGreaterThanOrEqual(3);
+        const duros = cerca.filter((o) => ['vaca', 'puesto', 'hueco'].includes(o.clase));
+        expect(duros.some((o) => Math.abs(o.x - t.x) < 1.7)).toBe(false);
+      }
+    }
   });
 });

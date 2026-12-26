@@ -16,28 +16,52 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Oso Balinero" />
-    <link rel="apple-touch-icon" href="icono-180.png" />
-    <link rel="icon" type="image/png" href="icono-192.png" />
+    <link rel="icon" href="favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icono-apple-180.png" />
   </head>
   <body data-pantalla="cargando">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="s-musica" viewBox="0 0 24 24">
+        <path d="M9 4.6v10.2A3.6 3.6 0 1 0 11.4 18V8.9l6.8-1.7v5.5A3.6 3.6 0 1 0 20.6 16V2.4z" />
+      </symbol>
+      <symbol id="s-sonido" viewBox="0 0 24 24">
+        <path d="M3 9v6h4l5.5 4.6V4.4L7 9z" />
+        <path
+          d="M15.4 8.2a5.4 5.4 0 0 1 0 7.6M18 5.4a9.3 9.3 0 0 1 0 13.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="s-rayo" viewBox="0 0 24 24">
+        <path d="M14.5 1.5 4.6 13.4h5.9L8.6 22.5l10.8-12.6h-6.3z" />
+      </symbol>
+    </svg>
     <canvas id="lienzo" aria-label="Loma del juego"></canvas>
     <div id="velocidad" aria-hidden="true"></div>
+    <div id="golpe" aria-hidden="true"></div>
 
     <main id="inicio" class="pantalla">
       <h1><span>Oso</span><span>Balinero</span></h1>
       <div class="pie">
         <p id="toca">Toca para bajar</p>
-        <div class="fila">
-          <p class="dato"><small>Récord</small><b id="i-record">0 m</b></p>
-          <p class="dato"><small>Buñuelos</small><b id="i-bunuelos">0</b></p>
+        <div class="marcador">
+          <p><small>Récord</small><b id="i-record">0 m</b></p>
+          <p><small>Buñuelos</small><b id="i-bunuelos" class="bunuelo">0</b></p>
         </div>
         <div class="fila">
-          <button id="b-taller" class="boton claro">Taller</button>
-          <button id="b-sonido" class="boton claro" aria-pressed="true">Sonido: sí</button>
+          <button id="b-taller" class="boton">Taller</button>
+          <button id="b-musica" class="boton claro redondo" aria-label="Música">
+            <svg><use href="#s-musica" /></svg>
+          </button>
+          <button id="b-sonido" class="boton claro redondo" aria-label="Efectos de sonido">
+            <svg><use href="#s-sonido" /></svg>
+          </button>
         </div>
-        <p id="instalar" hidden>
-          Para jugar en pantalla completa y sin internet: toca Compartir y luego “Agregar a inicio”.
-        </p>
+        <p id="instalar" hidden>Juega en pantalla completa: Compartir y “Agregar a inicio”.</p>
       </div>
     </main>
 
@@ -54,7 +78,9 @@
       </div>
       <p id="aviso" role="status"></p>
       <p id="pista"></p>
-      <div id="h-turbo"><i></i></div>
+      <div id="h-turbo">
+        <svg><use href="#s-rayo" /></svg><span><i></i></span>
+      </div>
     </div>
 
     <section id="pausa" class="pantalla velo">
@@ -62,7 +88,14 @@
         <h2>Pausa</h2>
         <button id="b-seguir" class="boton">Seguir</button>
         <button id="b-reiniciar" class="boton claro">Empezar de nuevo</button>
-        <button id="b-sonido2" class="boton claro">Sonido: sí</button>
+        <div class="pareja">
+          <button id="b-musica2" class="boton claro">
+            <svg><use href="#s-musica" /></svg>Música
+          </button>
+          <button id="b-sonido2" class="boton claro">
+            <svg><use href="#s-sonido" /></svg>Efectos
+          </button>
+        </div>
         <button id="b-salir" class="boton claro">Salir al inicio</button>
       </div>
     </section>

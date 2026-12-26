@@ -20,7 +20,7 @@ const guardar = () => guardarPartida(almacen, partida);
 
 const lienzo = document.getElementById('lienzo') as HTMLCanvasElement;
 const escena = new Escena(lienzo);
-const sonido = new Sonido(partida.sonido);
+const sonido = new Sonido(partida.sonido, partida.musica);
 
 let pantalla: ui.Pantalla = 'inicio';
 let carrera = nuevaCarrera();
@@ -37,6 +37,7 @@ function ir(p: ui.Pantalla): void {
   pantalla = p;
   ui.verPantalla(p);
   if (p !== 'carrera') sonido.rodadura(0, false);
+  sonido.lejana(p === 'pausa' || p === 'taller' || p === 'resultado');
 }
 
 function irInicio(): void {
@@ -52,6 +53,7 @@ function bajar(): void {
   carrera = nuevaCarrera();
   escena.reiniciar(false);
   pendiente = tiempoFin = girado = 0;
+  avisoTinto = false;
   ui.pintarHud(carrera);
   ui.pista(partida.sabeGirar ? null : 'Arrastra el dedo para girar');
   ir('carrera');
@@ -85,11 +87,11 @@ function abrirTaller(): void {
   ir('taller');
 }
 
-function cambiarSonido(): void {
-  partida = { ...partida, sonido: !partida.sonido };
-  sonido.despertar();
-  sonido.silenciar(partida.sonido);
-  ui.pintarSonido(partida.sonido);
+function alternar(cual: 'sonido' | 'musica'): void {
+  partida = { ...partida, [cual]: !partida[cual] };
+  sonido.efectos(partida.sonido);
+  sonido.musica(partida.musica);
+  ui.pintarSonido(partida.sonido, partida.musica);
   guardar();
 }
 
@@ -104,6 +106,11 @@ function atender(sucesos: Suceso[]): void {
       case 'tinto':
         sonido.tinto();
         ui.avisar('¡Turbo de tinto!');
+        if (!partida.sabeTinto) {
+          partida = { ...partida, sabeTinto: true };
+          guardar();
+          ui.pista(null);
+        }
         break;
       case 'salto':
         sonido.salto();
@@ -123,11 +130,13 @@ function atender(sucesos: Suceso[]): void {
         break;
       case 'malaCaida':
         sonido.choque();
+        ui.golpe();
         ui.avisar('¡Cayó torcido!');
         ui.pista(null);
         break;
       case 'choque':
         sonido.choque();
+        ui.golpe();
         if (e.objeto.clase === 'vaca') sonido.mugido();
         break;
       case 'rompe':
@@ -177,11 +186,24 @@ boton('b-reiniciar', bajar);
 boton('b-salir', irInicio);
 boton('b-pausa', pausar);
 boton('b-seguir', () => ir('carrera'));
-boton('b-sonido', cambiarSonido);
-boton('b-sonido2', cambiarSonido);
+for (const id of ['b-sonido', 'b-sonido2']) boton(id, () => alternar('sonido'));
+for (const id of ['b-musica', 'b-musica2']) boton(id, () => alternar('musica'));
 document.addEventListener('visibilitychange', () => document.hidden && pausar());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
+
+/** La primera vez explica el tinto justo cuando aparece adelante. */
+let avisoTinto = false;
+function explicarTinto(): void {
+  if (partida.sabeTinto) return;
+  const cerca = carrera.loma.objetos.some(
+    (o) => o.clase === 'tinto' && !o.usado && o.s > carrera.s && o.s < carrera.s + 70,
+  );
+  if (cerca !== avisoTinto && carrera.enSuelo) {
+    avisoTinto = cerca;
+    ui.pista(cerca ? 'Recoge el tinto: te da turbo' : null);
+  }
+}
 
 function avanzar(dt: number): void {
   if (pantalla === 'carrera') {
@@ -191,6 +213,7 @@ function avanzar(dt: number): void {
       pendiente -= PASO;
       atender(carrera.paso(PASO));
     }
+    explicarTinto();
     ui.pintarHud(carrera);
     sonido.rodadura(carrera.velocidad, carrera.enSuelo && !carrera.terminada);
     if (carrera.terminada && (tiempoFin += dt) > 1.25) terminar();
@@ -212,7 +235,7 @@ function cuadro(ahora: number): void {
 }
 
 ui.pintarInicio(partida);
-ui.pintarSonido(partida.sonido);
+ui.pintarSonido(partida.sonido, partida.musica);
 ui.sugerirInstalar();
 ir('inicio');
 
@@ -220,6 +243,7 @@ ir('inicio');
 const actualizar = registerSW({
   onNeedRefresh() {
     versionNueva = () => void actualizar(true);
+    if (pantalla === 'inicio') versionNueva();
   },
 });
 

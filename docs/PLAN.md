@@ -1,6 +1,6 @@
 # Oso Balinero (nombre provisional) — Plan de desarrollo
 
-Estado: Nivel 9/11 — primera versión jugable, falta probarla en iPhone · Última actualización: 2026-12-26
+Estado: Nivel 10/11 — primera versión aprobada por David en iPhone; versión 0.2 con acabado, música e íconos · Última actualización: 2026-12-26
 
 ## 1. Misión (aprobado)
 - Problema: los juegos de bajar lomas cansan por la publicidad, la repetición y el progreso que se pierde. Este es uno con identidad colombiana y sin esos problemas.
@@ -64,7 +64,7 @@ flowchart TD
 ### Aspecto
 - 3D de formas simples y colores vivos, cámara detrás del oso.
 - Primera loma: Eje Cafetero, con cafetales, palmas de cera y casas de colores.
-- Oso con ruana y sombrero.
+- Oso con sombrero aguadeño, sin ruana.
 
 ## 3. Arquitectura (aprobado)
 
@@ -106,7 +106,8 @@ Vite + TypeScript + Three.js, git, Prettier y publicación automática (`.github
 |---|---|---|---|
 | Partida (se guarda) | bunuelos, record | entero ≥ 0 | |
 | | mejoras: balineras, timon, termo | entero 0–5 | |
-| | sonido, sabeGirar, sabeVoltear | booleano | controlan sonido y pistas |
+| | sonido, musica | booleano | efectos y música por separado |
+| | sabeGirar, sabeVoltear, sabeTinto | booleano | controlan las pistas |
 | | version | 1 | para migrar en el futuro |
 | Objeto de la loma | clase, s, x, y, amplitud, usado | | s = metros loma abajo |
 | Carrera | s, x, y, velocidad, angulo, turbo, vidas | número | no se guarda |
@@ -132,12 +133,14 @@ Simulación a paso fijo de 1/120 s; la loma se genera por filas y descarta lo qu
 ## 9. Integración
 Recorrido en navegador con toques simulados: inicio → girar → pausa → seguir → resultado → recargar sin conexión.
 
-## 10. Pruebas — 23/23 superadas
-Pendiente: fluidez, sonido e instalación en un iPhone real.
+## 10. Pruebas — 26/26 superadas
+Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezcla de la música y confirme la fluidez con sombras.
 
 ## 11. Entrega y mantenimiento
 - URL: https://arqui2709.github.io/oso-balinero/
-- Versión: 0.1.0
+- Versión: 0.2.0
+- Íconos: se redibujan con `herramientas/icono.html` si cambia el oso.
+- Calidad: si el teléfono no alcanza, baja nitidez y luego sombras; si eso no ayuda, la devuelve.
 - Respaldos: el código en GitHub; el progreso vive solo en cada teléfono.
 - Revisión periódica: dependencias (`npm outdated`) y versiones de GitHub Actions.
 
@@ -150,3 +153,7 @@ Pendiente: fluidez, sonido e instalación en un iPhone real.
 - 2026-12-26 — Repositorio en GitHub, privado al crearlo — pedido por David; visibilidad por confirmar en el nivel 3
 - 2026-12-26 — Arquitectura aprobada; repo público y Pages activo — David
 - 2026-12-26 — La hora del día cambia cada 650 m (mañana, tarde, noche) — para que no se sienta repetitivo
+- 2026-12-26 — Sin ruana, carro más ancho y bajito, cámara más cerca — pedido de David
+- 2026-12-26 — Música original (parranda en sol mayor, 71 s) hecha por código, sin archivos ni licencias — pedido de David
+- 2026-12-26 — El tinto lleva columna de luz, rayo, camino de buñuelos y una pista la primera vez — no se entendía que se recogía
+- 2026-12-26 — Nombre por definir — David duda de "Oso Balinero"

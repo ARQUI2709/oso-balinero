@@ -1,6 +1,15 @@
 import * as THREE from 'three';
-import { doblar, matBrillo, matMate } from './material';
-import { geoCafeto, geoCasa, geoCerca, geoJeep, geoPalma, geoPlatano } from './modelos';
+import { conSombra, doblar, matBrillo, matJuguete, matMate, matMetal, uBorde } from './material';
+import {
+  geoBanderines,
+  geoCafeto,
+  geoCasa,
+  geoCerca,
+  geoJeep,
+  geoMata,
+  geoPalma,
+  geoPlatano,
+} from './modelos';
 
 const VISIBLE = 185;
 const ATRAS = 14;
@@ -166,10 +175,12 @@ export class Copias {
     geo: THREE.BufferGeometry,
     material: THREE.Material,
     private capacidad: number,
+    sombra = false,
   ) {
     this.malla = new THREE.InstancedMesh(geo, material, capacidad);
     this.malla.frustumCulled = false;
     this.malla.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (sombra) conSombra(this.malla);
   }
   empezar(): void {
     this.n = 0;
@@ -220,22 +231,38 @@ export class Paisaje {
   };
   private montes: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
   private nubes: THREE.InstancedMesh;
-  private matNube = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, fog: false });
+  private matNube = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.94, fog: false });
   private cafetos = new Copias(geoCafeto(), matMate, 420);
-  private palmas = new Copias(geoPalma(), matMate, 40);
-  private platanos = new Copias(geoPlatano(), matMate, 60);
+  private palmas = new Copias(geoPalma(), matMate, 40, true);
+  private platanos = new Copias(geoPlatano(), matMate, 60, true);
   private casas = [
-    new Copias(geoCasa(0xd8322a, 0xf7b32b), matMate, 6),
-    new Copias(geoCasa(0x1f6fb8, 0xf28c1e), matMate, 6),
-    new Copias(geoCasa(0x2f8f5b, 0xe2392f), matMate, 6),
+    new Copias(geoCasa(0xd8322a, 0xf7b32b), matMate, 6, true),
+    new Copias(geoCasa(0x1f6fb8, 0xf28c1e), matMate, 6, true),
+    new Copias(geoCasa(0x2f8f5b, 0xe2392f), matMate, 6, true),
   ];
-  private jeeps = new Copias(geoJeep(), matBrillo, 4);
-  private cercas = new Copias(geoCerca(), matMate, 140);
+  private jeeps = new Copias(geoJeep(), matBrillo, 4, true);
+  private banderines = new Copias(geoBanderines(), matMate, 3);
+  private matas = [0xe8588a, 0xf7b32b, 0xffffff].map((c) => new Copias(geoMata(c), matMate, 60));
+  private cercas = new Copias(geoCerca(), matMate, 140, true);
 
   constructor(escena: THREE.Scene) {
     escena.fog = this.niebla;
-    this.sol.position.set(-6, 11, 5);
-    escena.add(this.sol, this.ambiente);
+    this.sol.shadow.mapSize.set(2048, 2048);
+    this.sol.shadow.normalBias = 0.035;
+    this.sol.shadow.bias = -0.0006;
+    this.sol.shadow.intensity = 0.62;
+    // Solo el tramo cercano: ahí es donde se notan
+    Object.assign(this.sol.shadow.camera, {
+      left: -20,
+      right: 20,
+      top: 24,
+      bottom: -30,
+      near: 1,
+      far: 95,
+    });
+    this.sol.position.set(-15, 27, 9);
+    this.sol.target.position.set(0, -2, -10);
+    escena.add(this.sol, this.sol.target, this.ambiente);
 
     const suelo = new THREE.Mesh(
       franja([-90, -45, -24, -13, -7.2, 7.2, 13, 24, 45, 90], 0, 11, 11),
@@ -247,8 +274,10 @@ export class Paisaje {
     );
     for (const m of [suelo, via]) {
       m.frustumCulled = false;
+      m.receiveShadow = true;
       escena.add(m);
     }
+    this.cafetos.malla.receiveShadow = true;
 
     this.crearCielo(escena);
     this.nubes = this.crearNubes(escena);
@@ -259,6 +288,8 @@ export class Paisaje {
       ...this.casas,
       this.jeeps,
       this.cercas,
+      this.banderines,
+      ...this.matas,
     ])
       escena.add(c.malla);
   }
@@ -293,12 +324,12 @@ export class Paisaje {
     escena.add(cielo);
 
     const capas = [
-      { z: -430, base: 58, alto: 62, f: 3.1 },
-      { z: -340, base: 22, alto: 52, f: 4.3 },
-      { z: -260, base: -14, alto: 40, f: 5.7 },
+      { z: -430, base: 40, alto: 46, f: 2.6 },
+      { z: -340, base: 8, alto: 42, f: 3.7 },
+      { z: -260, base: -22, alto: 32, f: 5.1 },
     ];
     capas.forEach(({ z, base, alto, f }, i) => {
-      const n = 90;
+      const n = 260;
       const pos: number[] = [];
       const idx: number[] = [];
       for (let k = 0; k <= n; k++) {
@@ -310,7 +341,8 @@ export class Paisaje {
             (0.5 +
               0.3 * Math.sin(u * f * 6.28 + i * 2) +
               0.16 * Math.sin(u * f * 15.1 + i) +
-              0.05 * Math.sin(u * f * 41));
+              0.045 * Math.sin(u * f * 41 + i * 3) +
+              0.018 * Math.sin(u * f * 97));
         pos.push(x, h, z, x, -160, z);
         if (k < n) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
       }
@@ -344,11 +376,12 @@ export class Paisaje {
 
   private crearNubes(escena: THREE.Scene): THREE.InstancedMesh {
     const grupos: [number, number, number][] = [
-      [-150, 190, 1],
-      [60, 235, 1.35],
-      [190, 170, 0.9],
-      [-40, 300, 1.2],
-      [-260, 260, 1.4],
+      [-120, 128, 0.95],
+      [95, 172, 1.25],
+      [235, 120, 0.9],
+      [-55, 232, 1.2],
+      [-290, 185, 1.4],
+      [20, 300, 1.3],
     ];
     const bolas: [number, number, number][] = [
       [0, 0, 15],
@@ -375,6 +408,10 @@ export class Paisaje {
     this.matNube.depthWrite = false;
     escena.add(nubes);
     return nubes;
+  }
+
+  sombras(activas: boolean): void {
+    this.sol.castShadow = activas;
   }
 
   actualizar(s: number, curva: number, tiempo: number): void {
@@ -404,6 +441,10 @@ export class Paisaje {
     color(this.ambiente.color, a.ambiente, b.ambiente);
     color(this.ambiente.groundColor, a.suelo, b.suelo);
     this.ambiente.intensity = num(a.fuerzaAmbiente, b.fuerzaAmbiente);
+    const reflejo = 1 - this.cieloU.uNoche.value * 0.5;
+    matJuguete.envMapIntensity = 0.3 * reflejo;
+    matMetal.envMapIntensity = 0.8 * reflejo;
+    uBorde.value.copy(this.cieloU.uBajo.value).lerp(this.cieloU.uSol.value, 0.5);
     this.matNube.color
       .set(0xffffff)
       .lerp(this.cieloU.uBajo.value, 0.35 + this.cieloU.uNoche.value * 0.5);
@@ -420,6 +461,8 @@ export class Paisaje {
       ...this.casas,
       this.jeeps,
       this.cercas,
+      this.banderines,
+      ...this.matas,
     ];
     for (const c of todas) c.empezar();
 
@@ -451,6 +494,16 @@ export class Paisaje {
         if (fijo(Math.floor((k * 3) / TRAMO), lado * 7) > 0.78) continue;
         this.cercas.poner(lado * 7, 0, -(k * 3 - s));
       }
+    // Matas floridas en la orilla, donde el concreto se junta con el pasto
+    for (let k = Math.floor((s - ATRAS) / 2.1); k * 2.1 < s + 95; k++)
+      for (const lado of [-1, 1]) {
+        if (fijo(k, lado * 19) < 0.35) continue;
+        const x = lado * (6.35 + fijo(k, lado * 23) * 0.45);
+        const flor = Math.floor(fijo(k, lado * 29) * 3);
+        this.matas[flor].poner(x, 0, -(k * 2.1 - s), k * 1.3, 0.8 + fijo(k, 31) * 0.6);
+      }
+    for (let k = Math.max(0, Math.floor((s - ATRAS) / 160)); k * 160 + 36 < s + VISIBLE; k++)
+      this.banderines.poner(0, 0, -(k * 160 + 36 - s));
     for (const c of todas) c.terminar();
   }
 

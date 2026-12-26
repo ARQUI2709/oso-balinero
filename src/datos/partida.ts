@@ -5,10 +5,13 @@ export interface Partida {
   bunuelos: number;
   record: number;
   mejoras: Niveles;
+  /** Efectos y música se apagan por separado. */
   sonido: boolean;
-  /** Ya aprendió a girar y a dar volteretas. */
+  musica: boolean;
+  /** Lo que ya aprendió, para no repetirle las pistas. */
   sabeGirar: boolean;
   sabeVoltear: boolean;
+  sabeTinto: boolean;
 }
 
 const CLAVE = 'oso-balinero';
@@ -20,8 +23,10 @@ export const partidaNueva = (): Partida => ({
   record: 0,
   mejoras: { balineras: 0, timon: 0, termo: 0 },
   sonido: true,
+  musica: true,
   sabeGirar: false,
   sabeVoltear: false,
+  sabeTinto: false,
 });
 
 const entero = (v: unknown, maximo = 1e9) =>
@@ -44,8 +49,10 @@ export function leerPartida(almacen: Almacen | null): Partida {
         termo: entero(m.termo, NIVEL_MAXIMO),
       },
       sonido: crudo.sonido !== false,
+      musica: crudo.musica !== false,
       sabeGirar: crudo.sabeGirar === true,
       sabeVoltear: crudo.sabeVoltear === true,
+      sabeTinto: crudo.sabeTinto === true,
     };
   } catch {
     return nueva;
