@@ -15,8 +15,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,ico,woff2}'],
       },
       manifest: {
-        name: 'Oso Balinero',
-        short_name: 'Oso Balinero',
+        name: 'En Balines',
+        short_name: 'En Balines',
         description: 'Un oso de anteojos baja la loma en carro de balineras.',
         lang: 'es-CO',
         display: 'standalone',

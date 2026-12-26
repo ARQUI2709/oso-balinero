@@ -1,6 +1,6 @@
-# Oso Balinero (nombre provisional) — Plan de desarrollo
+# En Balines — Plan de desarrollo
 
-Estado: Nivel 10/11 — versión 0.3.0 publicada, en ajustes con lo que David prueba en su iPhone · Última actualización: 2026-12-26
+Estado: Nivel 10/11 — versión 0.3.1 publicada, en ajustes con lo que David prueba en su iPhone · Última actualización: 2026-12-26
 
 ## 1. Misión (aprobado)
 - Problema: los juegos de bajar lomas cansan por la publicidad, la repetición y el progreso que se pierde. Este es uno con identidad colombiana y sin esos problemas.
@@ -37,7 +37,7 @@ flowchart TD
 ```
 
 ### Pantallas y estados
-1. **Inicio**: el oso en la cima, récord, panes y botón al taller. Tocar la loma arranca.
+1. **Inicio**: título, cinta de la etapa, el oso en la cima, récord, panes y botón al taller. Tocar la loma arranca.
 2. **Carrera**: distancia, panes y balineras restantes. Botón de pausa.
 3. **Pausa**: seguir, reiniciar, sonido. También entra sola si se sale de la app.
 4. **Resultado**: distancia, récord y panes ganados. "Otra vez" es el botón principal.
@@ -144,7 +144,7 @@ Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezc
 
 ## 11. Entrega y mantenimiento
 - URL: https://arqui2709.github.io/oso-balinero/
-- Versión: 0.3.0
+- Versión: 0.3.1
 - Íconos: se redibujan con `herramientas/icono.html` si cambia el oso.
 - Calidad: si el teléfono no alcanza, baja nitidez y luego sombras; si eso no ayuda, la devuelve.
 - Respaldos: el código en GitHub; el progreso vive solo en cada teléfono.
@@ -170,3 +170,6 @@ Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezc
 - 2026-12-26 — Tinto y voltereta dejan de dar lo mismo; panes con imán — David notó que el tinto no se sentía y que a mucha velocidad se perdían panes
 - 2026-12-26 — Pasillo fiestero original (la menor, 79 s) para bandola, tiple, guitarra y cucharas, en lugar de la parranda — música tradicional del Eje Cafetero, pedida por David
 - 2026-12-26 — Oso rehecho con la estética de la ilustración que envió David. Vuelve a llevar una prenda (manta corta) porque la ilustración la trae; antes había pedido quitar la ruana
+- 2026-12-26 — Nombre definitivo: **En Balines** — elegido por David
+- 2026-12-26 — El juego crecerá por etapas (regiones) y personajes; la primera es Eje Cafetero — idea de David
+- 2026-12-26 — Repo, enlace y clave de guardado siguen como `oso-balinero` para no perder el progreso

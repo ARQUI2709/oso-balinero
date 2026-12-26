@@ -14,6 +14,7 @@ export interface Partida {
   sabeTinto: boolean;
 }
 
+// Es el primer nombre del juego. No cambiar: ahí está guardado el progreso.
 const CLAVE = 'oso-balinero';
 type Almacen = Pick<Storage, 'getItem' | 'setItem'>;
 

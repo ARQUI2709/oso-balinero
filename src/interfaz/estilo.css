@@ -61,7 +61,7 @@ body {
   padding: calc(var(--arriba) + 16px) 20px var(--abajo);
 }
 h1 {
-  font: 400 min(17.5vw, 92px) / 0.9 var(--titulo);
+  font: 400 min(20.5vw, 106px) / 0.88 var(--titulo);
   text-align: center;
   color: var(--crema);
   text-shadow:
@@ -75,7 +75,29 @@ h1 span {
 }
 h1 span:first-child {
   color: var(--mostaza);
-  font-size: 1.22em;
+  font-size: 0.86em;
+  margin-bottom: 0.09em;
+}
+/* Cinta de la etapa: cambia con cada región */
+#etapa {
+  width: fit-content;
+  margin: 14px auto 0;
+  padding: 5px 16px 6px 6px;
+  border: 3px solid var(--crema);
+  border-radius: 12px;
+  background: var(--azul);
+  color: var(--crema);
+  font-size: 18px;
+  line-height: 1.2;
+  transform: rotate(-3deg);
+}
+#etapa b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 2px 9px 3px;
+  border-radius: 6px;
+  background: var(--rojo);
+  color: #fff;
 }
 .pie {
   width: min(100%, 400px);

@@ -1,8 +1,10 @@
-# Oso Balinero
+# En Balines
 
 Un oso de anteojos baja la loma en carro de balineras. Juego 3D gratis, sin anuncios, instalable en el iPhone y jugable sin conexión.
 
 **Jugar:** https://arqui2709.github.io/oso-balinero/
+
+El repositorio y el enlace conservan el primer nombre, `oso-balinero`, para que nadie pierda su progreso.
 
 ## Instalar en iPhone
 Abre el enlace en Safari, toca Compartir y luego "Agregar a inicio".
