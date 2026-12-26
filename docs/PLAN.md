@@ -1,6 +1,6 @@
 # Oso Balinero (nombre provisional) — Plan de desarrollo
 
-Estado: Nivel 2/11 aprobado · Nivel 3 propuesto, pendiente de aprobación · Última actualización: 2026-12-26
+Estado: Nivel 9/11 — primera versión jugable, falta probarla en iPhone · Última actualización: 2026-12-26
 
 ## 1. Misión (aprobado)
 - Problema: los juegos de bajar lomas cansan por la publicidad, la repetición y el progreso que se pierde. Este es uno con identidad colombiana y sin esos problemas.
@@ -66,7 +66,7 @@ flowchart TD
 - Primera loma: Eje Cafetero, con cafetales, palmas de cera y casas de colores.
 - Oso con ruana y sombrero.
 
-## 3. Arquitectura (propuesto)
+## 3. Arquitectura (aprobado)
 
 ```mermaid
 flowchart LR
@@ -98,6 +98,49 @@ oso-balinero/
   pruebas/
 ```
 
+## 4. Esqueleto
+Vite + TypeScript + Three.js, git, Prettier y publicación automática (`.github/workflows/publicar.yml`).
+
+## 5. Modelo de datos
+| Entidad | Campo | Tipo | Notas |
+|---|---|---|---|
+| Partida (se guarda) | bunuelos, record | entero ≥ 0 | |
+| | mejoras: balineras, timon, termo | entero 0–5 | |
+| | sonido, sabeGirar, sabeVoltear | booleano | controlan sonido y pistas |
+| | version | 1 | para migrar en el futuro |
+| Objeto de la loma | clase, s, x, y, amplitud, usado | | s = metros loma abajo |
+| Carrera | s, x, y, velocidad, angulo, turbo, vidas | número | no se guarda |
+
+## 6. Reglas y validaciones
+| Regla | Caso límite | Resultado esperado |
+|---|---|---|
+| Caer derecho | exactamente 60° de desviación | cuenta como derecho |
+| Choque con protección activa | dos vacas seguidas | solo quita una balinera |
+| Turbo | puesto / vaca | rompe el puesto / la vaca sí golpea |
+| Compra | buñuelos exactos / uno menos | compra / no compra |
+| Nivel máximo | nivel 5 | no vende más |
+| Loma pasable | piloto automático, 40 lomas, 3.000 m | siempre llega |
+| Sin línea segura | no girar nunca | se pierde antes de 700 m (mediana) |
+| Partida dañada | JSON roto, valores negativos | rescata lo válido, no falla |
+
+## 7. Procesos repetitivos
+Simulación a paso fijo de 1/120 s; la loma se genera por filas y descarta lo que queda atrás.
+
+## 8. Funciones principales
+`Carrera.paso`, `Loma.actualizar`, `comprar`, `leerPartida`, `guardarPartida`, `Escena.dibujar`.
+
+## 9. Integración
+Recorrido en navegador con toques simulados: inicio → girar → pausa → seguir → resultado → recargar sin conexión.
+
+## 10. Pruebas — 23/23 superadas
+Pendiente: fluidez, sonido e instalación en un iPhone real.
+
+## 11. Entrega y mantenimiento
+- URL: https://arqui2709.github.io/oso-balinero/
+- Versión: 0.1.0
+- Respaldos: el código en GitHub; el progreso vive solo en cada teléfono.
+- Revisión periódica: dependencias (`npm outdated`) y versiones de GitHub Actions.
+
 ## Registro de decisiones
 - 2026-12-26 — Oso de anteojos en carro de balineras — elección de David
 - 2026-12-26 — Público general — elección de David
@@ -105,3 +148,5 @@ oso-balinero/
 - 2026-12-26 — Control con un dedo, sin botones — David lo dejó a criterio de Claude
 - 2026-12-26 — 3 balineras como vidas, primera loma en el Eje Cafetero, nombre provisional Oso Balinero — aprobado por David
 - 2026-12-26 — Repositorio en GitHub, privado al crearlo — pedido por David; visibilidad por confirmar en el nivel 3
+- 2026-12-26 — Arquitectura aprobada; repo público y Pages activo — David
+- 2026-12-26 — La hora del día cambia cada 650 m (mañana, tarde, noche) — para que no se sienta repetitivo

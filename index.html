@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
+    <title>Oso Balinero</title>
+    <meta
+      name="description"
+      content="Un oso de anteojos baja la loma en carro de balineras. Juego gratis, sin anuncios y sin conexión."
+    />
+    <meta name="theme-color" content="#2f9be0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Oso Balinero" />
+    <link rel="apple-touch-icon" href="icono-180.png" />
+    <link rel="icon" type="image/png" href="icono-192.png" />
+  </head>
+  <body data-pantalla="cargando">
+    <canvas id="lienzo" aria-label="Loma del juego"></canvas>
+    <div id="velocidad" aria-hidden="true"></div>
+
+    <main id="inicio" class="pantalla">
+      <h1><span>Oso</span><span>Balinero</span></h1>
+      <div class="pie">
+        <p id="toca">Toca para bajar</p>
+        <div class="fila">
+          <p class="dato"><small>Récord</small><b id="i-record">0 m</b></p>
+          <p class="dato"><small>Buñuelos</small><b id="i-bunuelos">0</b></p>
+        </div>
+        <div class="fila">
+          <button id="b-taller" class="boton claro">Taller</button>
+          <button id="b-sonido" class="boton claro" aria-pressed="true">Sonido: sí</button>
+        </div>
+        <p id="instalar" hidden>
+          Para jugar en pantalla completa y sin internet: toca Compartir y luego “Agregar a inicio”.
+        </p>
+      </div>
+    </main>
+
+    <div id="hud" class="pantalla">
+      <div class="arriba">
+        <div>
+          <b id="h-distancia">0 m</b>
+          <span id="h-bunuelos" class="bunuelo">0</span>
+        </div>
+        <div class="derecha">
+          <div id="h-vidas" role="img" aria-label="3 balineras"><i></i><i></i><i></i></div>
+          <button id="b-pausa" aria-label="Pausar"><i></i><i></i></button>
+        </div>
+      </div>
+      <p id="aviso" role="status"></p>
+      <p id="pista"></p>
+      <div id="h-turbo"><i></i></div>
+    </div>
+
+    <section id="pausa" class="pantalla velo">
+      <div class="aviso">
+        <h2>Pausa</h2>
+        <button id="b-seguir" class="boton">Seguir</button>
+        <button id="b-reiniciar" class="boton claro">Empezar de nuevo</button>
+        <button id="b-sonido2" class="boton claro">Sonido: sí</button>
+        <button id="b-salir" class="boton claro">Salir al inicio</button>
+      </div>
+    </section>
+
+    <section id="resultado" class="pantalla velo">
+      <div class="aviso">
+        <h2 id="r-titulo">Se acabaron las balineras</h2>
+        <p id="r-distancia">0 m</p>
+        <p id="r-record"></p>
+        <p id="r-bunuelos"></p>
+        <button id="b-otra" class="boton">Otra vez</button>
+        <button id="b-taller2" class="boton claro">Taller</button>
+      </div>
+    </section>
+
+    <section id="taller" class="pantalla velo">
+      <div class="aviso">
+        <h2>Taller</h2>
+        <p id="t-bunuelos" class="bunuelo"></p>
+        <div id="t-lista"></div>
+        <button id="b-bajar" class="boton">Bajar la loma</button>
+        <button id="b-volver" class="boton claro">Volver</button>
+      </div>
+    </section>
+
+    <noscript>Este juego necesita JavaScript.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

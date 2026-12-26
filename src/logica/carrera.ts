@@ -1,0 +1,218 @@
+import {
+  ACELERACION,
+  BUNUELOS_POR_VUELTA,
+  DURACION_VUELTA,
+  GRAVEDAD,
+  MEDIO_ANCHO,
+  PROTECCION,
+  RAMPA,
+  TOLERANCIA_CAIDA,
+  TURBO_POR_VUELTA,
+  TURBO_VELOCIDAD,
+  VIDAS,
+} from './constantes';
+import { Loma, impulsoSalto, velocidadObjetivo, xEn, type Objeto } from './loma';
+import { duracionTinto, velocidadExtra, velocidadGiro, type Niveles } from './mejoras';
+
+export type Suceso =
+  | { tipo: 'bunuelo' | 'tinto' | 'choque' | 'rompe'; objeto: Objeto }
+  | { tipo: 'salto' | 'caida' | 'malaCaida' | 'fin' }
+  | { tipo: 'voltereta'; vueltas: number };
+
+const VUELTA = Math.PI * 2;
+
+/** Qué tan lejos está un ángulo de la vuelta completa más cercana. */
+export function desviacion(angulo: number): number {
+  return Math.abs(angulo - Math.round(angulo / VUELTA) * VUELTA);
+}
+export const caeDerecho = (angulo: number) => desviacion(angulo) <= TOLERANCIA_CAIDA;
+
+/** Medidas de choque: lateral, a lo largo y altura que hay que superar. */
+const CAJAS = {
+  hueco: { x: 1.4, s: 0.9, alto: 0.25 },
+  vaca: { x: 1.55, s: 0.85, alto: 1.6 },
+  puesto: { x: 1.6, s: 0.9, alto: 2.1 },
+} as const;
+
+export class Carrera {
+  loma: Loma;
+  tiempo = 0;
+  s = 0;
+  x = 0;
+  y = 0;
+  vy = 0;
+  velocidad = 4;
+  velocidadLateral = 0;
+  enSuelo = true;
+  enRampa = false;
+  /** Ángulo de la voltereta y hacia dónde va. */
+  angulo = 0;
+  anguloMeta = 0;
+  turbo = 0;
+  proteccion = 0;
+  vidas = VIDAS;
+  bunuelos = 0;
+  volteretas = 0;
+  terminada = false;
+  /** Posición lateral que pide el dedo. */
+  objetivoX = 0;
+  private sucesos: Suceso[] = [];
+
+  constructor(
+    semilla: number,
+    private mejoras: Niveles,
+  ) {
+    this.loma = new Loma(semilla, velocidadExtra(mejoras));
+    this.loma.actualizar(0);
+  }
+
+  mover(dx: number): void {
+    this.objetivoX = limitar(this.objetivoX + dx);
+  }
+
+  /** Pide una vuelta más. Solo sirve en el aire. */
+  voltereta(sentido: 1 | -1): boolean {
+    if (this.enSuelo || this.terminada) return false;
+    const pendiente = this.anguloMeta - this.angulo;
+    if (Math.abs(pendiente) > Math.PI) return false;
+    if (pendiente !== 0 && Math.sign(pendiente) !== sentido) return false;
+    this.anguloMeta += sentido * VUELTA;
+    return true;
+  }
+
+  /** Avanza la simulación y devuelve lo que pasó. */
+  paso(dt: number): Suceso[] {
+    this.sucesos = [];
+    if (this.terminada) return this.sucesos;
+    this.tiempo += dt;
+    this.turbo = Math.max(0, this.turbo - dt);
+    this.proteccion = Math.max(0, this.proteccion - dt);
+
+    this.avanzar(dt);
+    this.loma.actualizar(this.s);
+    this.moverVertical(dt);
+    this.revisarObjetos();
+    return this.sucesos;
+  }
+
+  private avanzar(dt: number): void {
+    const meta =
+      velocidadObjetivo(this.s, velocidadExtra(this.mejoras)) +
+      (this.turbo > 0 ? TURBO_VELOCIDAD : 0);
+    const cambio = (this.turbo > 0 ? 3 : 1) * ACELERACION * dt;
+    this.velocidad += Math.max(-cambio, Math.min(cambio, meta - this.velocidad));
+    this.s += this.velocidad * dt;
+
+    const maximo = velocidadGiro(this.mejoras) * (this.enSuelo ? 1 : 0.7);
+    const deseada = Math.max(-maximo, Math.min(maximo, (this.objetivoX - this.x) * 12));
+    this.velocidadLateral += (deseada - this.velocidadLateral) * Math.min(1, dt * 18);
+    this.x = limitar(this.x + this.velocidadLateral * dt);
+  }
+
+  private rampaDebajo(): number | null {
+    for (const o of this.loma.objetos) {
+      if (o.s > this.s) break;
+      if (o.clase !== 'rampa' || this.s > o.s + RAMPA.largo) continue;
+      if (Math.abs(this.x - o.x) <= RAMPA.medioAncho) {
+        return ((this.s - o.s) / RAMPA.largo) * RAMPA.alto;
+      }
+    }
+    return null;
+  }
+
+  private moverVertical(dt: number): void {
+    const piso = this.rampaDebajo();
+    if (this.enSuelo) {
+      if (piso !== null) {
+        this.y = piso;
+        this.enRampa = true;
+      } else if (this.enRampa) {
+        this.enRampa = false;
+        this.enSuelo = false;
+        // Solo impulsa si salió por la punta; por el costado simplemente cae.
+        this.vy = this.y > RAMPA.alto * 0.75 ? impulsoSalto(this.velocidad) : 0;
+        this.angulo = 0;
+        this.anguloMeta = 0;
+        this.sucesos.push({ tipo: 'salto' });
+      } else this.y = 0;
+      return;
+    }
+
+    const giro = (VUELTA / DURACION_VUELTA) * dt;
+    const falta = this.anguloMeta - this.angulo;
+    this.angulo += Math.max(-giro, Math.min(giro, falta));
+
+    this.vy -= GRAVEDAD * dt;
+    this.y += this.vy * dt;
+    const suelo = piso ?? 0;
+    if (this.y <= suelo && this.vy <= 0) this.aterrizar(suelo, piso !== null);
+  }
+
+  private aterrizar(suelo: number, enRampa: boolean): void {
+    this.y = suelo;
+    this.vy = 0;
+    this.enSuelo = true;
+    this.enRampa = enRampa;
+    const angulo = this.angulo;
+    this.angulo = 0;
+    this.anguloMeta = 0;
+    if (!caeDerecho(angulo)) {
+      this.sucesos.push({ tipo: 'malaCaida' });
+      this.golpe();
+      return;
+    }
+    this.sucesos.push({ tipo: 'caida' });
+    const vueltas = Math.abs(Math.round(angulo / VUELTA));
+    if (vueltas > 0) {
+      this.volteretas += vueltas;
+      this.bunuelos += vueltas * BUNUELOS_POR_VUELTA;
+      this.turbo += vueltas * TURBO_POR_VUELTA;
+      this.sucesos.push({ tipo: 'voltereta', vueltas });
+    }
+  }
+
+  private revisarObjetos(): void {
+    for (const o of this.loma.objetos) {
+      if (this.terminada || o.s > this.s + 2) break;
+      if (o.usado || o.clase === 'rampa') continue;
+      const ds = Math.abs(o.s - this.s);
+      const dx = Math.abs(xEn(o, this.tiempo) - this.x);
+
+      if (o.clase === 'bunuelo' || o.clase === 'tinto') {
+        if (ds < 1 && dx < 1.05 && Math.abs(o.y - (this.y + 0.7)) < 1.5) {
+          o.usado = true;
+          if (o.clase === 'bunuelo') this.bunuelos++;
+          else this.turbo += duracionTinto(this.mejoras);
+          this.sucesos.push({ tipo: o.clase, objeto: o });
+        }
+        continue;
+      }
+
+      const caja = CAJAS[o.clase];
+      if (ds >= caja.s || dx >= caja.x || this.y >= caja.alto) continue;
+      if (o.clase === 'puesto' && this.turbo > 0) {
+        o.usado = true;
+        this.sucesos.push({ tipo: 'rompe', objeto: o });
+        continue;
+      }
+      if (this.proteccion > 0) continue;
+      if (o.clase !== 'hueco') o.usado = true;
+      this.sucesos.push({ tipo: 'choque', objeto: o });
+      this.golpe();
+    }
+  }
+
+  private golpe(): void {
+    if (this.proteccion > 0) return;
+    this.vidas--;
+    this.turbo = 0;
+    this.velocidad *= 0.45;
+    this.proteccion = PROTECCION;
+    if (this.vidas <= 0) {
+      this.terminada = true;
+      this.sucesos.push({ tipo: 'fin' });
+    }
+  }
+}
+
+const limitar = (x: number) => Math.max(-MEDIO_ANCHO, Math.min(MEDIO_ANCHO, x));
