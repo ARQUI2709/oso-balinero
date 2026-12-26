@@ -1,21 +1,25 @@
 import {
   ACELERACION,
-  BUNUELOS_POR_VUELTA,
+  PANES_POR_VUELTA,
   DURACION_VUELTA,
   GRAVEDAD,
+  IMAN,
   MEDIO_ANCHO,
   PROTECCION,
   RAMPA,
+  TINTO_ARRANQUE,
+  TINTO_GRACIA,
+  TINTO_VELOCIDAD,
   TOLERANCIA_CAIDA,
   TURBO_POR_VUELTA,
   TURBO_VELOCIDAD,
   VIDAS,
 } from './constantes';
-import { Loma, impulsoSalto, velocidadObjetivo, xEn, type Objeto } from './loma';
+import { Loma, impulsoSalto, ubicarEnArco, velocidadObjetivo, xEn, type Objeto } from './loma';
 import { duracionTinto, velocidadExtra, velocidadGiro, type Niveles } from './mejoras';
 
 export type Suceso =
-  | { tipo: 'bunuelo' | 'tinto' | 'choque' | 'rompe'; objeto: Objeto }
+  | { tipo: 'pan' | 'tinto' | 'choque' | 'rompe'; objeto: Objeto }
   | { tipo: 'salto' | 'caida' | 'malaCaida' | 'fin' }
   | { tipo: 'voltereta'; vueltas: number };
 
@@ -48,10 +52,12 @@ export class Carrera {
   /** Ángulo de la voltereta y hacia dónde va. */
   angulo = 0;
   anguloMeta = 0;
+  /** Segundos que quedan del empujón de la voltereta y del tinto. */
   turbo = 0;
+  tinto = 0;
   proteccion = 0;
   vidas = VIDAS;
-  bunuelos = 0;
+  panes = 0;
   volteretas = 0;
   terminada = false;
   /** Posición lateral que pide el dedo. */
@@ -87,19 +93,25 @@ export class Carrera {
     this.tiempo += dt;
     this.turbo = Math.max(0, this.turbo - dt);
     this.proteccion = Math.max(0, this.proteccion - dt);
+    if (this.tinto > 0) {
+      this.tinto = Math.max(0, this.tinto - dt);
+      // Al acabarse queda un momento a salvo, mientras baja la velocidad
+      if (this.tinto === 0) this.proteccion = Math.max(this.proteccion, TINTO_GRACIA);
+    }
 
     this.avanzar(dt);
     this.loma.actualizar(this.s);
+    this.acomodarSaltos();
     this.moverVertical(dt);
+    this.atraerPanes(dt);
     this.revisarObjetos();
     return this.sucesos;
   }
 
   private avanzar(dt: number): void {
-    const meta =
-      velocidadObjetivo(this.s, velocidadExtra(this.mejoras)) +
-      (this.turbo > 0 ? TURBO_VELOCIDAD : 0);
-    const cambio = (this.turbo > 0 ? 3 : 1) * ACELERACION * dt;
+    const empuje = this.tinto > 0 ? TINTO_VELOCIDAD : this.turbo > 0 ? TURBO_VELOCIDAD : 0;
+    const meta = velocidadObjetivo(this.s, velocidadExtra(this.mejoras)) + empuje;
+    const cambio = (empuje > 0 ? 3 : meta < this.velocidad ? 2 : 1) * ACELERACION * dt;
     this.velocidad += Math.max(-cambio, Math.min(cambio, meta - this.velocidad));
     this.s += this.velocidad * dt;
 
@@ -165,24 +177,64 @@ export class Carrera {
     const vueltas = Math.abs(Math.round(angulo / VUELTA));
     if (vueltas > 0) {
       this.volteretas += vueltas;
-      this.bunuelos += vueltas * BUNUELOS_POR_VUELTA;
+      this.panes += vueltas * PANES_POR_VUELTA;
       this.turbo += vueltas * TURBO_POR_VUELTA;
       this.sucesos.push({ tipo: 'voltereta', vueltas });
     }
   }
 
+  /** El arco de panes se estira o se encoge según la velocidad con que se llega a la rampa. */
+  private acomodarSaltos(): void {
+    if (!this.enSuelo) return;
+    for (const o of this.loma.objetos) {
+      if (o.clase !== 'pan' || !o.rampa || o.atraido || o.usado) continue;
+      const falta = o.rampa.s + RAMPA.largo - this.s;
+      if (falta > 0 && falta < 60) ubicarEnArco(o, this.velocidad);
+    }
+  }
+
+  /** Sin esto, a mucha velocidad los panes pasan de largo. */
+  private atraerPanes(dt: number): void {
+    const conTinto = this.tinto > 0;
+    const adelante = 1.5 + this.velocidad * IMAN.tiempo;
+    for (const o of this.loma.objetos) {
+      if (o.usado || (o.clase !== 'pan' && o.clase !== 'tinto')) continue;
+      const ds = o.s - this.s;
+      const dx = o.x - this.x;
+      const dy = o.y - (this.y + 0.7);
+      if (!o.atraido) {
+        if (ds > adelante || ds < -1.5 - this.velocidad * 0.04) continue;
+        // El tinto casi hay que tocarlo; los panes llegan solos
+        const lado = o.clase === 'tinto' ? 1.5 : conTinto ? IMAN.tinto : IMAN.normal;
+        if (Math.abs(dx) > lado || Math.abs(dy) > (conTinto ? 8 : 3.4)) continue;
+        o.atraido = true;
+      }
+      const lejos = Math.hypot(ds, dx, dy) || 1;
+      const avance = Math.min(1, ((this.velocidad + IMAN.rapidez) * dt) / lejos);
+      // Mientras viene de frente solo se acomoda de lado: se ve como un imán, no como un salto
+      if (ds < 0) o.s -= ds * avance;
+      o.x -= dx * avance;
+      o.y -= dy * avance;
+    }
+  }
+
   private revisarObjetos(): void {
     for (const o of this.loma.objetos) {
-      if (this.terminada || o.s > this.s + 2) break;
+      if (this.terminada) break;
+      if (o.s > this.s + 2) {
+        // Los panes se mueven y pueden estar fuera de orden; los obstáculos no
+        if (o.clase === 'pan') continue;
+        break;
+      }
       if (o.usado || o.clase === 'rampa') continue;
       const ds = Math.abs(o.s - this.s);
       const dx = Math.abs(xEn(o, this.tiempo) - this.x);
 
-      if (o.clase === 'bunuelo' || o.clase === 'tinto') {
+      if (o.clase === 'pan' || o.clase === 'tinto') {
         if (ds < 1 && dx < 1.05 && Math.abs(o.y - (this.y + 0.7)) < 1.5) {
           o.usado = true;
-          if (o.clase === 'bunuelo') this.bunuelos++;
-          else this.turbo += duracionTinto(this.mejoras);
+          if (o.clase === 'pan') this.panes++;
+          else this.tomarTinto();
           this.sucesos.push({ tipo: o.clase, objeto: o });
         }
         continue;
@@ -190,9 +242,9 @@ export class Carrera {
 
       const caja = CAJAS[o.clase];
       if (ds >= caja.s || dx >= caja.x || this.y >= caja.alto) continue;
-      if (o.clase === 'puesto' && this.turbo > 0) {
+      if (this.tinto > 0 || (o.clase === 'puesto' && this.turbo > 0)) {
         o.usado = true;
-        this.sucesos.push({ tipo: 'rompe', objeto: o });
+        if (o.clase !== 'hueco') this.sucesos.push({ tipo: 'rompe', objeto: o });
         continue;
       }
       if (this.proteccion > 0) continue;
@@ -202,8 +254,13 @@ export class Carrera {
     }
   }
 
+  private tomarTinto(): void {
+    this.tinto += duracionTinto(this.mejoras);
+    this.velocidad += TINTO_ARRANQUE;
+  }
+
   private golpe(): void {
-    if (this.proteccion > 0) return;
+    if (this.proteccion > 0 || this.tinto > 0) return;
     this.vidas--;
     this.turbo = 0;
     this.velocidad *= 0.45;

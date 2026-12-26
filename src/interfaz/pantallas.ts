@@ -16,7 +16,7 @@ export const metros = (m: number) => `${numero.format(Math.floor(m))} m`;
 const MEJORAS: { clave: ClaveMejora; nombre: string; efecto: string }[] = [
   { clave: 'balineras', nombre: 'Balineras engrasadas', efecto: 'Bajas más rápido' },
   { clave: 'timon', nombre: 'Timón', efecto: 'Giras más ágil' },
-  { clave: 'termo', nombre: 'Termo de tinto', efecto: 'El turbo del tinto dura más' },
+  { clave: 'termo', nombre: 'Termo de tinto', efecto: 'El efecto del tinto dura más' },
 ];
 
 export function verPantalla(p: Pantalla): void {
@@ -27,7 +27,7 @@ export const alTocar = (id: string, hacer: () => void) => alPulsar(el(id), hacer
 
 export function pintarInicio(p: Partida): void {
   texto('i-record', metros(p.record));
-  texto('i-bunuelos', numero.format(p.bunuelos));
+  texto('i-panes', numero.format(p.panes));
 }
 
 export function pintarSonido(efectos: boolean, musica: boolean): void {
@@ -42,22 +42,28 @@ function repetirAnimacion(e: HTMLElement): void {
 }
 export const golpe = () => repetirAnimacion(el('golpe'));
 
-let turboMayor = 1;
+let turboMayor = 0;
+let eraTinto = false;
 export function pintarHud(c: Carrera): void {
   texto('h-distancia', metros(c.s));
-  texto('h-bunuelos', numero.format(c.bunuelos));
+  texto('h-panes', numero.format(c.panes));
   const vidas = el('h-vidas');
   const rotulo = `${c.vidas} balineras`;
   if (vidas.getAttribute('aria-label') !== rotulo) {
     vidas.setAttribute('aria-label', rotulo);
     [...vidas.children].forEach((v, i) => v.classList.toggle('perdida', i < 3 - c.vidas));
   }
-  const conTurbo = c.turbo > 0;
-  turboMayor = conTurbo ? Math.max(turboMayor, c.turbo) : 1;
-  el('h-turbo').classList.toggle('ver', conTurbo);
-  el('velocidad').classList.toggle('ver', conTurbo);
-  if (conTurbo)
-    el('h-turbo').querySelector('i')!.style.transform = `scaleX(${c.turbo / turboMayor})`;
+  const conTinto = c.tinto > 0;
+  const queda = conTinto ? c.tinto : c.turbo;
+  if (conTinto !== eraTinto) turboMayor = 0;
+  eraTinto = conTinto;
+  turboMayor = queda > 0 ? Math.max(turboMayor, queda) : 0;
+  const barra = el('h-turbo');
+  barra.classList.toggle('ver', queda > 0);
+  barra.classList.toggle('tinto', conTinto);
+  el('velocidad').classList.toggle('ver', queda > 0);
+  el('velocidad').classList.toggle('tinto', conTinto);
+  if (queda > 0) barra.querySelector('i')!.style.transform = `scaleX(${queda / turboMayor})`;
 }
 
 export function avisar(mensaje: string): void {
@@ -84,8 +90,8 @@ export function pintarResultado(
     nuevoRecord ? 'Nunca habías llegado tan abajo.' : `Tu récord es ${metros(p.record)}.`,
   );
   texto(
-    'r-bunuelos',
-    `Ganaste ${numero.format(c.bunuelos)} ${c.bunuelos === 1 ? 'buñuelo' : 'buñuelos'}` +
+    'r-panes',
+    `Ganaste ${numero.format(c.panes)} ${c.panes === 1 ? 'pan' : 'panes'}` +
       (v ? ` y diste ${v} ${v === 1 ? 'voltereta' : 'volteretas'}.` : '.') +
       (guardado ? '' : ' El teléfono no dejó guardar el progreso.'),
   );
@@ -105,7 +111,7 @@ function contarHasta(id: string, meta: number): void {
 }
 
 export function pintarTaller(p: Partida, comprar: (c: ClaveMejora) => void): void {
-  texto('t-bunuelos', numero.format(p.bunuelos));
+  texto('t-panes', numero.format(p.panes));
   el('t-lista').replaceChildren(
     ...MEJORAS.map(({ clave, nombre, efecto }) => {
       const nivel = p.mejoras[clave];
@@ -117,12 +123,12 @@ export function pintarTaller(p: Partida, comprar: (c: ClaveMejora) => void): voi
         (_, i) => `<i class="${i < nivel ? 'lleno' : ''}"></i>`,
       ).join('')}</div>`;
       const b = document.createElement('button');
-      b.className = precio === null ? '' : 'bunuelo';
+      b.className = precio === null ? '' : 'pan';
       b.textContent = precio === null ? 'Máximo' : String(precio);
-      b.disabled = precio === null || p.bunuelos < precio;
+      b.disabled = precio === null || p.panes < precio;
       b.setAttribute(
         'aria-label',
-        precio === null ? `${nombre}: nivel máximo` : `Mejorar ${nombre} por ${precio} buñuelos`,
+        precio === null ? `${nombre}: nivel máximo` : `Mejorar ${nombre} por ${precio} panes`,
       );
       alPulsar(b, () => comprar(clave));
       caja.append(b);

@@ -34,7 +34,10 @@ function nuevaCarrera(): Carrera {
 function ir(p: ui.Pantalla): void {
   pantalla = p;
   ui.verPantalla(p);
-  if (p !== 'carrera') sonido.rodadura(0, false);
+  if (p !== 'carrera') {
+    sonido.rodadura(0, false);
+    sonido.acelerar(false);
+  }
   sonido.lejana(p === 'pausa' || p === 'taller' || p === 'resultado');
 }
 
@@ -65,7 +68,7 @@ function terminar(): void {
   const nuevoRecord = distancia > partida.record;
   partida = {
     ...partida,
-    bunuelos: partida.bunuelos + carrera.bunuelos,
+    panes: partida.panes + carrera.panes,
     record: Math.max(partida.record, distancia),
   };
   ui.pintarResultado(carrera, partida, nuevoRecord, guardar());
@@ -97,12 +100,12 @@ function atender(sucesos: Suceso[]): void {
   escena.mostrarSucesos(sucesos, carrera);
   for (const e of sucesos) {
     switch (e.tipo) {
-      case 'bunuelo':
-        sonido.bunuelo();
+      case 'pan':
+        sonido.pan();
         break;
       case 'tinto':
         sonido.tinto();
-        ui.avisar('¡Turbo de tinto!');
+        ui.avisar('¡Tinto! Nada te para');
         if (!partida.sabeTinto) {
           partida = { ...partida, sabeTinto: true };
           guardar();
@@ -138,7 +141,10 @@ function atender(sucesos: Suceso[]): void {
         break;
       case 'rompe':
         sonido.choque();
-        ui.avisar('¡Jugo de frutas!');
+        if (e.objeto.clase === 'vaca') {
+          sonido.mugido();
+          ui.avisar('¡Permiso, vaca!');
+        } else ui.avisar('¡Jugo de frutas!');
         break;
       case 'fin':
         sonido.fin();
@@ -198,7 +204,7 @@ function explicarTinto(): void {
   );
   if (cerca !== avisoTinto && carrera.enSuelo) {
     avisoTinto = cerca;
-    ui.pista(cerca ? 'Recoge el tinto: te da turbo' : null);
+    ui.pista(cerca ? 'Toma el tinto: nada te detiene' : null);
   }
 }
 
@@ -212,6 +218,7 @@ function avanzar(dt: number): void {
     }
     explicarTinto();
     ui.pintarHud(carrera);
+    sonido.acelerar(carrera.tinto > 0);
     sonido.rodadura(carrera.velocidad, carrera.enSuelo && !carrera.terminada);
     if (carrera.terminada && (tiempoFin += dt) > 1.25) terminar();
   }
@@ -263,6 +270,7 @@ void mantenerAlDia();
 if (import.meta.env.DEV && location.hash === '#prueba') {
   Object.assign(window, {
     juego: {
+      peso: () => escena.peso,
       avanzar,
       bajar,
       terminar,

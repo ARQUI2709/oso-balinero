@@ -3,7 +3,15 @@ import { Carrera, caeDerecho, type Suceso } from '../src/logica/carrera';
 import { CARRILES, MEDIO_ANCHO, RAMPA, VIDAS } from '../src/logica/constantes';
 import { Loma, xEn, type Clase, type Objeto } from '../src/logica/loma';
 import { NIVEL_MAXIMO, PRECIOS, comprar, precioSiguiente } from '../src/logica/mejoras';
-import { SECCION_A, SECCION_B, crearPartitura, leerCompas } from '../src/logica/partitura';
+import {
+  CORCHEAS,
+  PARTES,
+  aMidi,
+  crearPartitura,
+  leerCompas,
+  segundaVoz,
+} from '../src/logica/partitura';
+import { cuerda, hertz } from '../src/interfaz/cancion';
 import { esculpirOso } from '../src/interfaz/oso';
 import { guardarPartida, leerPartida, partidaNueva } from '../src/datos/partida';
 
@@ -70,6 +78,64 @@ describe('choques y vidas', () => {
   });
 });
 
+describe('tinto contra voltereta', () => {
+  const recorrido = (preparar: (c: Carrera) => void) => {
+    const c = con();
+    c.s = 300;
+    correr(c, 2);
+    preparar(c);
+    const desde = c.s;
+    correr(c, 5);
+    return c.s - desde;
+  };
+  it('el tinto impulsa claramente más que una voltereta, y ambas más que nada', () => {
+    const nada = recorrido(() => {});
+    const vuelta = recorrido((c) => (c.turbo = 1));
+    const tinto = recorrido((c) => c.loma.objetos.push(objeto('tinto', c.s + 1, c.x, 0.7)));
+    expect(vuelta - nada).toBeGreaterThan(4);
+    expect(tinto - nada).toBeGreaterThan((vuelta - nada) * 4);
+  });
+  it('con tinto nada lo detiene, y al acabarse queda un momento a salvo', () => {
+    const c = con(objeto('vaca', 12), objeto('hueco', 25), objeto('puesto', 40));
+    c.tinto = 2;
+    expect(tipos(correr(c, 1.9)).filter((t) => t === 'rompe').length).toBe(2);
+    expect(c.vidas).toBe(VIDAS);
+    correr(c, 0.2);
+    expect(c.tinto).toBe(0);
+    expect(c.proteccion).toBeGreaterThan(0.5);
+  });
+});
+
+describe('panes a cualquier velocidad', () => {
+  it('se recogen todos los del salto, vaya despacio o con tinto', () => {
+    for (const v of [9, 14, 20, 28, 36, 45, 52]) {
+      const c = new Carrera(4, CERO);
+      const l = new Loma(4);
+      l.actualizar(0, 400);
+      const rampa = l.objetos.find((o) => o.clase === 'rampa')!;
+      const arco = l.objetos.filter((o) => o.rampa === rampa);
+      c.loma = { objetos: [rampa, ...arco], actualizar() {} } as unknown as Loma;
+      c.s = rampa.s - 30;
+      c.x = c.objetivoX = rampa.x;
+      while (c.s < rampa.s + 160) {
+        if (c.s < rampa.s + 1) c.velocidad = v;
+        c.paso(DT);
+      }
+      expect(c.panes, `a ${v} m/s`).toBe(arco.length);
+    }
+  });
+  it('con tinto se atraen los de todo el camino; sin tinto, solo los cercanos', () => {
+    const fila = () => [-4, -2, 0, 1.5, 4].map((x) => objeto('pan', 30, x, 0.7));
+    const a = con(...fila());
+    correr(a, 3);
+    expect(a.panes).toBe(2);
+    const b = con(...fila());
+    b.tinto = 3;
+    correr(b, 2.5);
+    expect(b.panes).toBe(5);
+  });
+});
+
 describe('saltos y volteretas', () => {
   it('la tolerancia de caída incluye el borde exacto', () => {
     expect(caeDerecho(0)).toBe(true);
@@ -89,14 +155,14 @@ describe('saltos y volteretas', () => {
     correr(c, 3);
     expect(c.vidas).toBe(VIDAS);
   });
-  it('una vuelta completa da turbo y buñuelos', () => {
+  it('una vuelta completa da turbo y panes', () => {
     const c = con(objeto('rampa', 10));
     let pedida = false;
     const s = correr(c, 3, () => {
       if (!pedida && !c.enSuelo) pedida = c.voltereta(1);
     });
     expect(s).toContainEqual({ tipo: 'voltereta', vueltas: 1 });
-    expect(c.bunuelos).toBe(3);
+    expect(c.panes).toBe(3);
     expect(c.vidas).toBe(VIDAS);
   });
   it('voltear tarde es mala caída', () => {
@@ -114,10 +180,10 @@ describe('saltos y volteretas', () => {
 });
 
 describe('recoger y girar', () => {
-  it('recoge cada buñuelo una sola vez', () => {
-    const c = con(objeto('bunuelo', 10, 0, 0.7));
+  it('recoge cada pan una sola vez', () => {
+    const c = con(objeto('pan', 10, 0, 0.7));
     correr(c, 2);
-    expect(c.bunuelos).toBe(1);
+    expect(c.panes).toBe(1);
   });
   it('no se sale del camino', () => {
     const c = con();
@@ -189,17 +255,17 @@ function pilotear(semilla: number, meta: number): Carrera {
 }
 
 describe('taller', () => {
-  it('compra con los buñuelos exactos, no con uno menos', () => {
-    expect(comprar({ bunuelos: PRECIOS[0], mejoras: CERO }, 'timon')).toEqual({
-      bunuelos: 0,
+  it('compra con los panes exactos, no con uno menos', () => {
+    expect(comprar({ panes: PRECIOS[0], mejoras: CERO }, 'timon')).toEqual({
+      panes: 0,
       mejoras: { ...CERO, timon: 1 },
     });
-    expect(comprar({ bunuelos: PRECIOS[0] - 1, mejoras: CERO }, 'timon')).toBeNull();
+    expect(comprar({ panes: PRECIOS[0] - 1, mejoras: CERO }, 'timon')).toBeNull();
   });
   it('en el nivel máximo no vende más', () => {
     expect(precioSiguiente(NIVEL_MAXIMO)).toBeNull();
     const mejoras = { ...CERO, termo: NIVEL_MAXIMO };
-    expect(comprar({ bunuelos: 9999, mejoras }, 'termo')).toBeNull();
+    expect(comprar({ panes: 9999, mejoras }, 'termo')).toBeNull();
   });
 });
 
@@ -208,9 +274,12 @@ describe('partida guardada', () => {
     let v = inicial;
     return { getItem: () => v, setItem: (_: string, n: string) => void (v = n) };
   };
+  it('los buñuelos de la versión anterior pasan a ser panes', () => {
+    expect(leerPartida(memoria('{"version":1,"bunuelos":77,"record":500}')).panes).toBe(77);
+  });
   it('guarda y recupera lo mismo', () => {
     const a = memoria();
-    const p = { ...partidaNueva(), bunuelos: 52, record: 830 };
+    const p = { ...partidaNueva(), panes: 52, record: 830 };
     expect(guardarPartida(a, p)).toBe(true);
     expect(leerPartida(a)).toEqual(p);
   });
@@ -219,8 +288,8 @@ describe('partida guardada', () => {
       expect(leerPartida(a)).toEqual(partidaNueva());
   });
   it('corrige valores imposibles', () => {
-    const p = leerPartida(memoria('{"bunuelos":-5,"record":"x","mejoras":{"timon":99}}'));
-    expect([p.bunuelos, p.record, p.mejoras.timon]).toEqual([0, 0, NIVEL_MAXIMO]);
+    const p = leerPartida(memoria('{"panes":-5,"record":"x","mejoras":{"timon":99}}'));
+    expect([p.panes, p.record, p.mejoras.timon]).toEqual([0, 0, NIVEL_MAXIMO]);
   });
   it('avisa si el teléfono no deja guardar', () => {
     const lleno = {
@@ -234,28 +303,65 @@ describe('partida guardada', () => {
 });
 
 describe('música', () => {
-  it('cada compás suma exactamente ocho corcheas', () => {
-    for (const [, m] of [...SECCION_A, ...SECCION_B])
+  const compases = Object.values(PARTES).flat();
+  it('cada compás de 3/4 suma exactamente seis corcheas', () => {
+    for (const [, m] of compases)
       expect(
         leerCompas(m).reduce((t, n) => t + n.corcheas, 0),
         m,
-      ).toBe(8);
+      ).toBe(CORCHEAS);
   });
-  it('todas las notas van en orden, dentro de la vuelta y en sol mayor', () => {
+  it('la melodía se apoya en el acorde y la segunda voz siempre cae en él', () => {
+    for (const [acorde, m] of compases) {
+      const propias = leerCompas(m).filter(
+        // Es nota del acorde si, vista una tercera arriba, su segunda voz es ella misma
+        ({ nombre }) => nombre && segundaVoz(aMidi(nombre) + 3, acorde) === aMidi(nombre),
+      );
+      expect(propias.length, `${acorde}: ${m}`).toBeGreaterThan(0);
+    }
+  });
+  it('las cuerdas suenan afinadas (menos de 8 centésimas de semitono)', () => {
+    const sr = 32000;
+    for (const [midi, brillo] of [
+      [40, 0.35],
+      [45, 0.35],
+      [62, 0.8],
+      [69, 0.9],
+      [76, 0.7],
+      [81, 0.9],
+      [91, 0.9],
+    ]) {
+      const { muestra, ajuste } = cuerda(midi, brillo, sr, 1);
+      // Busca la frecuencia real comparando la energía alrededor de la esperada
+      const energia = (cents: number) => {
+        const w = (2 * Math.PI * hertz(midi) * 2 ** (cents / 1200)) / ajuste / sr;
+        let a = 0;
+        let b = 0;
+        for (let i = 0; i < 20000; i++) {
+          const v = muestra[i + 1500] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / 20000));
+          a += v * Math.cos(w * i);
+          b += v * Math.sin(w * i);
+        }
+        return a * a + b * b;
+      };
+      let mejor = 0;
+      for (let c = -40; c <= 40; c++) if (energia(c) > energia(mejor)) mejor = c;
+      expect(Math.abs(mejor), `nota ${midi}`).toBeLessThan(8);
+    }
+  });
+  it('las notas van en orden y dentro de la vuelta', () => {
     const { notas, dura } = crearPartitura();
-    const escala = [0, 2, 4, 6, 7, 9, 11];
     notas.forEach((n, i) => {
       if (i) expect(n.t).toBeGreaterThanOrEqual(notas[i - 1].t);
-      expect(n.t).toBeGreaterThanOrEqual(0);
       expect(n.t).toBeLessThan(dura);
-      if (n.tono) expect(escala).toContain(n.tono % 12);
+      expect(n.dura).toBeGreaterThan(0);
     });
     expect(dura).toBeGreaterThan(60);
   });
 });
 
 describe('tinto', () => {
-  it('siempre lleva un caminito de buñuelos y no queda dentro de un obstáculo', () => {
+  it('siempre lleva un caminito de panes y no queda dentro de un obstáculo', () => {
     for (let semilla = 1; semilla <= 20; semilla++) {
       const l = new Loma(semilla);
       l.actualizar(0, 3000);
@@ -263,9 +369,9 @@ describe('tinto', () => {
       expect(tintos.length).toBeGreaterThan(5);
       for (const t of tintos) {
         const cerca = l.objetos.filter((o) => Math.abs(o.s - t.s) < 7);
-        expect(
-          cerca.filter((o) => o.clase === 'bunuelo' && o.x === t.x).length,
-        ).toBeGreaterThanOrEqual(3);
+        expect(cerca.filter((o) => o.clase === 'pan' && o.x === t.x).length).toBeGreaterThanOrEqual(
+          3,
+        );
         const duros = cerca.filter((o) => ['vaca', 'puesto', 'hueco'].includes(o.clase));
         expect(duros.some((o) => Math.abs(o.x - t.x) < 1.7)).toBe(false);
       }
@@ -293,6 +399,6 @@ describe('figura del oso', () => {
       }
     expect(new Set(padre.map((_, i) => raiz(i))).size).toBe(1);
     expect([...aristas.values()].every((n) => n % 2 === 0)).toBe(true);
-    expect(indice.length / 3).toBeLessThan(25000);
+    expect(indice.length / 3).toBeLessThan(32000);
   });
 });

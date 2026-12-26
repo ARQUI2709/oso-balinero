@@ -10,20 +10,20 @@ export function precioSiguiente(nivel: number): number | null {
 }
 
 export interface Compra {
-  bunuelos: number;
+  panes: number;
   mejoras: Niveles;
 }
 
 /** Devuelve el nuevo estado, o null si no se puede comprar. */
 export function comprar(estado: Compra, clave: ClaveMejora): Compra | null {
   const precio = precioSiguiente(estado.mejoras[clave]);
-  if (precio === null || estado.bunuelos < precio) return null;
+  if (precio === null || estado.panes < precio) return null;
   return {
-    bunuelos: estado.bunuelos - precio,
+    panes: estado.panes - precio,
     mejoras: { ...estado.mejoras, [clave]: estado.mejoras[clave] + 1 },
   };
 }
 
 export const velocidadExtra = (n: Niveles) => n.balineras * 1.4;
 export const velocidadGiro = (n: Niveles) => 10.5 + n.timon * 1.3;
-export const duracionTinto = (n: Niveles) => 2.4 + n.termo * 0.7;
+export const duracionTinto = (n: Niveles) => 3.6 + n.termo * 0.8;

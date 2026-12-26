@@ -10,7 +10,9 @@ Abre el enlace en Safari, toca Compartir y luego "Agregar a inicio".
 ## Cómo se juega
 - Arrastra el dedo para girar.
 - En el aire, desliza hacia arriba o abajo para la voltereta. Si caes derecho, ganas turbo.
-- Con el turbo rompes los puestos de fruta. Las vacas y los huecos, no.
+- Recoge panes para mejorar el carro en el taller.
+- Toma el tinto: por unos segundos vas mucho más rápido, nada te detiene y los panes llegan solos.
+- Con el empujón de una voltereta rompes los puestos de fruta. Las vacas y los huecos, no.
 
 En computador: flechas del teclado.
 

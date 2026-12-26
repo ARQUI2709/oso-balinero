@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { matJuguete, matMetal, matOso, uBorde } from '../src/interfaz/material';
+import { matMetal, uBorde } from '../src/interfaz/material';
 import { crearPersonaje } from '../src/interfaz/personaje';
 
 const opcion = (n: string, d: number) => Number(new URLSearchParams(location.search).get(n) ?? d);
@@ -18,10 +18,7 @@ document.body.append(render.domElement);
 render.shadowMap.enabled = true;
 
 const escena = new THREE.Scene();
-matJuguete.envMap =
-  matOso.envMap =
-  matMetal.envMap =
-    new THREE.PMREMGenerator(render).fromScene(new RoomEnvironment(), 0.04).texture;
+matMetal.envMap = new THREE.PMREMGenerator(render).fromScene(new RoomEnvironment(), 0.04).texture;
 uBorde.value.set(0xfff0c8);
 
 // Fondo: sol mostaza con rayos sobre cielo azul

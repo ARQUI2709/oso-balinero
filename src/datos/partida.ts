@@ -2,7 +2,7 @@ import { NIVEL_MAXIMO, type Niveles } from '../logica/mejoras';
 
 export interface Partida {
   version: 1;
-  bunuelos: number;
+  panes: number;
   record: number;
   mejoras: Niveles;
   /** Efectos y música se apagan por separado. */
@@ -19,7 +19,7 @@ type Almacen = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const partidaNueva = (): Partida => ({
   version: 1,
-  bunuelos: 0,
+  panes: 0,
   record: 0,
   mejoras: { balineras: 0, timon: 0, termo: 0 },
   sonido: true,
@@ -41,7 +41,8 @@ export function leerPartida(almacen: Almacen | null): Partida {
     const m = crudo.mejoras ?? {};
     return {
       version: 1,
-      bunuelos: entero(crudo.bunuelos),
+      // Antes se llamaban buñuelos: quien ya tenía ahorros los conserva
+      panes: entero(crudo.panes ?? crudo.bunuelos),
       record: entero(crudo.record),
       mejoras: {
         balineras: entero(m.balineras, NIVEL_MAXIMO),

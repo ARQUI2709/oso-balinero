@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { Carrera, type Suceso } from '../logica/carrera';
 import { RAMPA } from '../logica/constantes';
-import { xEn } from '../logica/loma';
+import { xEn, type Objeto } from '../logica/loma';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Humo, texturaAro, texturaRayoLuz, texturaSombra } from './efectos';
-import { doblar, matBrillo, matJuguete, matMate, matMetal, matOso, uCurva } from './material';
-import { geoBunuelo, geoHueco, geoPuesto, geoRampa, geoRayo, geoTinto, geoVaca } from './modelos';
+import { doblar, matJuguete, matMate, matMetal, matTela, uCurva } from './material';
+import { geoHueco, geoPuesto, geoRampa, geoRayo, geoTinto, geoVaca } from './modelos';
 import { Copias, Paisaje } from './paisaje';
+import { geoPan, pinturaPan } from './pan';
 import { RADIO_RUEDA, crearPersonaje } from './personaje';
 
 const COLORES = {
@@ -52,12 +53,12 @@ export class Escena {
   private jugador = new THREE.Group();
   private pivote = new THREE.Group();
   private copias = {
-    hueco: new Copias(geoHueco(), matMate, 30, true),
-    vaca: new Copias(geoVaca(), matBrillo, 30, true),
-    puesto: new Copias(geoPuesto(), matMate, 30, true),
-    rampa: new Copias(geoRampa(), matMate, 10, true),
-    bunuelo: new Copias(geoBunuelo(), matBrillo, 120, true),
-    tinto: new Copias(geoTinto(), matBrillo, 6, true),
+    hueco: new Copias(geoHueco(), matMate, 30, true, true),
+    vaca: new Copias(geoVaca(), matJuguete, 30, true, true),
+    puesto: new Copias(geoPuesto(), matMate, 30, true, true),
+    rampa: new Copias(geoRampa(), matMate, 10, true, true),
+    pan: new Copias(geoPan(), matTela(pinturaPan()), 120, true, true),
+    tinto: new Copias(geoTinto(), matJuguete, 6, true, true),
   };
   private sombras: Copias;
   private sombraOso: THREE.Mesh;
@@ -67,7 +68,8 @@ export class Escena {
   private aros: Copias;
   private columnas: Copias;
   private particulas: Particula[] = [];
-  private choqueVaca = new Map<number, number>();
+  /** Cuándo la golpearon y hacia qué lado y qué tan lejos salta. */
+  private choqueVaca = new Map<number, { desde: number; salto: number }>();
 
   private vapor: { x: number; y: number; z: number }[] = [];
 
@@ -97,10 +99,7 @@ export class Escena {
     this.render.shadowMap.enabled = true;
     this.render.shadowMap.type = THREE.PCFShadowMap;
     const ambiente = new THREE.PMREMGenerator(this.render);
-    matJuguete.envMap =
-      matOso.envMap =
-      matMetal.envMap =
-        ambiente.fromScene(new RoomEnvironment(), 0.04).texture;
+    matMetal.envMap = ambiente.fromScene(new RoomEnvironment(), 0.04).texture;
     ambiente.dispose();
     this.paisaje = new Paisaje(this.escena);
 
@@ -181,12 +180,17 @@ export class Escena {
 
   mostrarSucesos(sucesos: Suceso[], c: Carrera): void {
     for (const e of sucesos) {
-      if (e.tipo === 'bunuelo') this.soltar('oro', 7, e.objeto.x, e.objeto.y, e.objeto.s, 4, 0.09);
+      if (e.tipo === 'pan') this.soltar('oro', 7, e.objeto.x, e.objeto.y, e.objeto.s, 4, 0.09);
       else if (e.tipo === 'tinto') {
         this.soltar('fuego', 14, c.x, c.y + 1, c.s, 5, 0.4);
         this.soltar('oro', 14, c.x, c.y + 1.2, c.s, 6, 0.1);
-      } else if (e.tipo === 'rompe') this.soltar('fruta', 26, e.objeto.x, 1.2, e.objeto.s, 9, 0.22);
-      else if (e.tipo === 'caida') {
+      } else if (e.tipo === 'rompe') {
+        this.temblor = Math.max(this.temblor, 0.45);
+        if (e.objeto.clase === 'vaca') {
+          this.espantar(e.objeto, c, 3.4);
+          this.soltar('polvo', 12, e.objeto.x, 0.4, e.objeto.s, 5, 0.6);
+        } else this.soltar('fruta', 26, e.objeto.x, 1.2, e.objeto.s, 9, 0.22);
+      } else if (e.tipo === 'caida') {
         this.aplaste = 1;
         this.soltar('polvo', 14, c.x, c.y + 0.1, c.s, 4, 0.6);
       } else if (e.tipo === 'voltereta') this.soltar('chispa', 20, c.x, c.y + 0.4, c.s, 7, 0.09);
@@ -195,9 +199,15 @@ export class Escena {
         this.golpear(c);
         if (e.objeto.clase === 'puesto')
           this.soltar('fruta', 26, e.objeto.x, 1.2, e.objeto.s, 7, 0.22);
-        if (e.objeto.clase === 'vaca') this.choqueVaca.set(e.objeto.id, this.reloj);
+        if (e.objeto.clase === 'vaca') this.espantar(e.objeto, c, 1.6);
       } else if (e.tipo === 'fin') this.trompo = 1;
     }
+  }
+
+  /** La vaca brinca hacia el lado que tenga más cerca. */
+  private espantar(vaca: Objeto, c: Carrera, metros: number): void {
+    const lado = xEn(vaca, c.tiempo) >= c.x ? 1 : -1;
+    this.choqueVaca.set(vaca.id, { desde: this.reloj, salto: lado * metros });
   }
 
   private golpear(c: Carrera): void {
@@ -261,14 +271,17 @@ export class Escena {
       const x = xEn(o, c.tiempo);
       const copia = this.copias[o.clase];
       switch (o.clase) {
-        case 'bunuelo':
+        case 'pan':
           if (o.usado) break;
+          // Se mece mostrando siempre el lado largo, para que se lea como pan
           copia.poner(
             x,
-            o.y + Math.sin(this.reloj * 4 + o.s) * 0.07,
+            o.y + Math.sin(this.reloj * 4 + o.id) * 0.07,
             z,
-            this.reloj * 2.5 + o.s,
-            1.12,
+            Math.sin(this.reloj * 2.2 + o.id * 0.6) * 0.65,
+            o.atraido ? 0.85 : 1.05,
+            0.25,
+            0.3,
           );
           if (o.y < 1) this.sombras.poner(x, 0.05, z, 0, 0.42);
           break;
@@ -277,12 +290,13 @@ export class Escena {
           break;
         case 'vaca': {
           const golpe = this.choqueVaca.get(o.id);
-          const t = golpe === undefined ? 1 : Math.min(1, (this.reloj - golpe) / 0.6);
-          const salto = Math.sin(t * Math.PI) * 1.4;
+          const t = golpe === undefined ? 1 : Math.min(1, (this.reloj - golpe.desde) / 0.6);
+          const salto = Math.sin(t * Math.PI) * 1.9;
           const paso = o.amplitud ? Math.abs(Math.sin(this.reloj * 5)) * 0.06 : 0;
           const derecha = o.amplitud ? Math.cos(c.tiempo * 0.9 + o.fase) > 0 : o.fase > Math.PI;
+          const aparte = golpe ? golpe.salto * (1 - (1 - t) ** 2) : 0;
           copia.poner(
-            x,
+            x + aparte,
             salto + paso,
             z,
             derecha ? Math.PI : 0,
@@ -290,7 +304,7 @@ export class Escena {
             0,
             Math.sin(this.reloj * 2 + o.fase) * 0.02,
           );
-          this.sombras.ponerLibre(x, 0.05, z, 0, 0, 0, 1.6, 1, 0.8);
+          this.sombras.ponerLibre(x + aparte, 0.05, z, 0, 0, 0, 1.6, 1, 0.8);
           break;
         }
         case 'puesto':
@@ -305,6 +319,13 @@ export class Escena {
         default:
           copia.poner(x, 0, z, Math.sin(o.fase) * 0.5);
       }
+    }
+
+    // Mientras dura el tinto el oso va dentro de un aro de luz: nada lo toca
+    if (c.tinto > 0) {
+      const pulso = 1 + Math.sin(this.reloj * 14) * 0.06;
+      const queda = Math.min(1, c.tinto / 0.8);
+      this.aros.poner(c.x, Math.max(0.08, c.y + 0.08), 0, this.reloj * 5, 2.5 * pulso * queda);
     }
     for (const k of [...todas, ...extra]) k.terminar();
   }
@@ -349,12 +370,17 @@ export class Escena {
     if (rodando) for (const r of ruedas) r.rotation.x -= (c.velocidad * dt) / RADIO_RUEDA;
 
     const volando = c.enSuelo ? 0 : 1;
-    brazos.rotation.x = suave(brazos.rotation.x, volando * 0.9 + (c.turbo > 0 ? 0.35 : 0), 10, dt);
+    brazos.rotation.x = suave(
+      brazos.rotation.x,
+      volando * 0.55 + (c.turbo > 0 || c.tinto > 0 ? 0.2 : 0),
+      10,
+      dt,
+    );
 
     const respira = Math.sin(t * 2.4) * 0.012 * this.menu;
     oso.scale.set(1 - respira, 1 + respira, 1 - respira);
     cabeza.rotation.set(
-      -0.05 + Math.sin(t * 2.2) * 0.03 + (c.turbo > 0 ? 0.12 : 0),
+      -0.05 + Math.sin(t * 2.2) * 0.03 + (c.turbo > 0 || c.tinto > 0 ? 0.12 : 0),
       -this.lado * 0.5 + this.menu * Math.sin(t * 0.8) * 0.22,
       -this.lado * 0.12 + this.menu * Math.sin(t * 1.1) * 0.07,
     );
@@ -372,13 +398,13 @@ export class Escena {
 
   private animarParticulas(c: Carrera, enMenu: boolean, dt: number): void {
     if (!enMenu && dt > 0 && !c.terminada) {
-      this.polvo += dt * (c.enSuelo ? 26 : 0) + dt * (c.turbo > 0 ? 40 : 0);
+      this.polvo += dt * (c.enSuelo ? 26 : 0) + dt * (c.tinto > 0 ? 90 : c.turbo > 0 ? 40 : 0);
       while (this.polvo > 1) {
         this.polvo -= 1;
         const x = c.x + (Math.random() < 0.5 ? -0.93 : 0.93);
-        const fuego = c.turbo > 0 && Math.random() < 0.65;
+        const fuego = (c.turbo > 0 || c.tinto > 0) && Math.random() < 0.65;
         const clase = fuego ? 'fuego' : Math.random() < 0.4 ? 'chispa' : 'polvo';
-        const tam = { fuego: 0.5, chispa: 0.07, polvo: 0.42 }[clase];
+        const tam = { fuego: c.tinto > 0 ? 0.62 : 0.5, chispa: 0.07, polvo: 0.42 }[clase];
         const fuerza = clase === 'chispa' ? 3 : 1.5;
         this.soltar(clase, 1, x, c.y + 0.12, c.s - (fuego ? 1.2 : 0.95), fuerza, tam);
       }
@@ -419,7 +445,7 @@ export class Escena {
     this.camY = suave(this.camY, c.y * 0.6, 7, dt);
     this.temblor = suave(this.temblor, 0, 6, dt);
     const vertical = this.camara.aspect < 0.8;
-    const turbo = c.turbo > 0 ? 1 : 0;
+    const turbo = c.tinto > 0 ? 2 : c.turbo > 0 ? 0.8 : 0;
     const base = vertical ? 66 : 50;
     const meta = base + turbo * 9 + Math.min(6, c.velocidad * 0.15) * (1 - this.menu);
     this.camara.fov = suave(
@@ -443,6 +469,11 @@ export class Escena {
       mezcla(-0.75 + this.camY * 0.8, vertical ? 1.35 : 1.3),
       mezcla(-9, 0),
     );
+  }
+
+  /** Para medir en desarrollo cuánto se dibuja. */
+  get peso() {
+    return { ...this.render.info.render };
   }
 
   /** 0: todo. 1: menos nítido. 2: sin sombras. 3: lo más liviano. */

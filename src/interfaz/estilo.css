@@ -207,13 +207,13 @@ button:focus-visible {
 /* Contorno de letrero: se lee igual sobre nubes, montañas o concreto */
 #toca,
 #h-distancia,
-#h-bunuelos,
+#h-panes,
 #aviso {
   -webkit-text-stroke: 5px var(--tinta);
   paint-order: stroke fill;
   text-shadow: 0 3px 0 rgba(46, 26, 20, 0.55);
 }
-#h-bunuelos {
+#h-panes {
   -webkit-text-stroke-width: 4px;
 }
 
@@ -236,17 +236,17 @@ button:focus-visible {
   color: #fff;
   font-variant-numeric: tabular-nums;
 }
-.bunuelo::before {
+.pan::before {
   content: '';
   display: inline-block;
-  width: 0.95em;
-  height: 0.95em;
-  margin-right: 0.35em;
-  vertical-align: -0.12em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 30%, #ffe7ae 0 14%, #f3a634 30%, #cf7d18 100%);
+  width: 1.45em;
+  height: 1.05em;
+  margin-right: 0.3em;
+  vertical-align: -0.17em;
+  background: center / contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 40'%3E%3Cpath d='M3 24C2 12 14 4 29 4s27 8 26 20c-1 9-9 12-26 12S4 33 3 24z' fill='%23d98a34' stroke='%232e1a14' stroke-width='3'/%3E%3Cpath d='M22 6q-5 14 0 29h14q5-15 0-29-7-1-14 0z' fill='%23b8611b'/%3E%3Cpath d='M20 6q-6 14 0 29M38 6q6 14 0 29M12 10q-5 11 1 23M46 10q5 11-1 23' fill='none' stroke='%23f8dfa6' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
-#h-bunuelos {
+#h-panes {
   display: inline-block;
   margin-top: 6px;
   font: 400 21px/1.1 var(--titulo);
@@ -378,6 +378,27 @@ button:focus-visible {
   background: var(--mostaza);
   transform-origin: left;
 }
+#h-turbo .taza,
+#h-turbo.tinto .rayo {
+  display: none;
+}
+#h-turbo.tinto .taza {
+  display: block;
+  color: var(--crema);
+  fill: var(--crema);
+  width: 50px;
+  height: 50px;
+}
+#h-turbo.tinto span {
+  height: 24px;
+  border-radius: 12px;
+}
+#h-turbo.tinto i {
+  background: repeating-linear-gradient(115deg, #ff8a1f 0 12px, #ffc53d 12px 24px);
+}
+#velocidad.tinto {
+  background-color: rgba(255, 150, 30, 0.22);
+}
 #golpe {
   position: absolute;
   inset: 0;
@@ -474,7 +495,7 @@ h2 {
   font: 400 58px/1 var(--titulo);
   color: var(--rojo);
 }
-#t-bunuelos {
+#t-panes {
   font: 400 22px/1.2 var(--titulo);
 }
 #t-lista {

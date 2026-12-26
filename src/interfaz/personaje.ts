@@ -1,5 +1,15 @@
 import * as THREE from 'three';
-import { conSombra, matJuguete, matMate, matMetal, matOso, pieza, unir } from './material';
+import {
+  conSombra,
+  entintar,
+  matJuguete,
+  matMate,
+  matMetal,
+  matOso,
+  matTela,
+  pieza,
+  unir,
+} from './material';
 import {
   AZUL,
   CREMA,
@@ -13,7 +23,8 @@ import {
   esfera,
   redonda,
 } from './modelos';
-import { CUELLO, HOMBRO, crearFigura } from './oso';
+import { CUELLO, HOMBRO, MANO, PIE, SOMBRERO, crearFigura, crearManta, crearVendas } from './oso';
+import { geoSombrero, pinturaSombrero } from './sombrero';
 
 /** Radio de las balineras: el carro va bajito, como los de verdad. */
 export const RADIO_RUEDA = 0.23;
@@ -30,7 +41,7 @@ export interface Personaje {
 const malla = (piezas: THREE.BufferGeometry[], mat: THREE.Material = matJuguete) => {
   const m = conSombra(new THREE.Mesh(unir(piezas), mat));
   m.frustumCulled = false;
-  return m;
+  return entintar(m, 'fina');
 };
 
 /** El oso sentado en su carro. Mira hacia -z. */
@@ -71,24 +82,37 @@ export function crearPersonaje(): Personaje {
   base.add(cabeza, brazos);
   oso.add(base);
 
-  const { geo, pintura } = crearFigura();
-  matOso.map = pintura;
-  const piel = conSombra(new THREE.SkinnedMesh(geo, matOso));
-  piel.frustumCulled = false;
-  oso.add(piel);
-  const riendas = conSombra(new THREE.SkinnedMesh(cuerdas(), matMate));
-  riendas.frustumCulled = false;
-  raiz.add(riendas);
+  const conHuesos = (geo: THREE.BufferGeometry, mat: THREE.Material, padre = oso) => {
+    const m = conSombra(new THREE.SkinnedMesh(geo, mat));
+    m.frustumCulled = false;
+    padre.add(entintar(m));
+    return m;
+  };
+  const piel = crearFigura();
+  matOso.map = piel.pintura;
+  const manta = crearManta();
+  const vendas = crearVendas();
+  const mallas = [
+    conHuesos(piel.geo, matOso),
+    conHuesos(manta.geo, matTela(manta.pintura)),
+    conHuesos(vendas.geo, matTela(vendas.pintura)),
+    conHuesos(garras(), matJuguete),
+    conHuesos(cuerdas(), matMate, raiz),
+  ];
+  oso.add(malla(bolso()));
   raiz.updateMatrixWorld(true);
   const esqueleto = new THREE.Skeleton([base, cabeza, brazos]);
-  piel.bind(esqueleto);
-  riendas.bind(esqueleto);
+  for (const m of mallas) {
+    m.bind(esqueleto);
+    (m.children[0] as THREE.SkinnedMesh).bind(esqueleto);
+  }
 
-  const copa = malla(sombrero(), matMate);
-  copa.position.set(0, 1.98 - CUELLO.y, 0.19 - CUELLO.z);
-  copa.rotation.x = -0.1;
-  copa.scale.setScalar(1.1);
-  cabeza.add(copa);
+  // El sombrero es otra figura, encajada en la cabeza y pegada a su hueso
+  const sombrero = conSombra(new THREE.Mesh(geoSombrero(), matTela(pinturaSombrero())));
+  sombrero.frustumCulled = false;
+  sombrero.position.set(0, SOMBRERO.y - CUELLO.y, SOMBRERO.z - CUELLO.z);
+  sombrero.rotation.x = SOMBRERO.inclina;
+  cabeza.add(entintar(sombrero));
   return { raiz, oso, cabeza, brazos, eje, ruedas };
 }
 
@@ -182,58 +206,6 @@ function balinera(): THREE.BufferGeometry[] {
   return g;
 }
 
-/** Sombrero aguadeño: ala ancha apenas levantada, copa hundida y cinta negra. */
-function sombrero(): THREE.BufferGeometry[] {
-  const PAJA = 0xfff5dd;
-  const puntos = (xs: number[][]) => xs.map(([x, y]) => new THREE.Vector2(x, y));
-  return [
-    pieza(
-      new THREE.LatheGeometry(
-        puntos([
-          [0.36, 0],
-          [0.5, -0.012],
-          [0.62, 0.012],
-          [0.71, 0.065],
-          [0.725, 0.09],
-          [0.7, 0.092],
-          [0.6, 0.045],
-          [0.42, 0.03],
-        ]),
-        40,
-      ),
-      PAJA,
-    ),
-    pieza(
-      new THREE.LatheGeometry(
-        puntos([
-          [0.425, 0.02],
-          [0.41, 0.13],
-          [0.375, 0.29],
-          [0.345, 0.35],
-          [0.29, 0.375],
-          [0.2, 0.345],
-          [0, 0.325],
-        ]),
-        36,
-      ),
-      PAJA,
-    ),
-    pieza(
-      new THREE.LatheGeometry(
-        puntos([
-          [0.432, 0.025],
-          [0.434, 0.04],
-          [0.414, 0.16],
-          [0.403, 0.2],
-          [0.39, 0.205],
-        ]),
-        36,
-      ),
-      0x241c1a,
-    ),
-  ];
-}
-
 /** Las riendas siguen a las manos por un extremo y al eje por el otro. */
 function cuerdas(): THREE.BufferGeometry {
   const largo = 14;
@@ -259,4 +231,55 @@ function cuerdas(): THREE.BufferGeometry {
     return g;
   });
   return unir(partes);
+}
+
+/** Garras: van con la mano o con el pie que les toca. */
+function garras(): THREE.BufferGeometry {
+  const COLOR = 0x6d574c;
+  const g: THREE.BufferGeometry[] = [];
+  const poner = (x: number, y: number, z: number, r: [number, number, number], hueso: number) => {
+    const c = pieza(new THREE.ConeGeometry(0.03, 0.125, 9), COLOR, { p: [x, y, z], r });
+    const n = c.attributes.position.count;
+    const indices = new Uint16Array(n * 4);
+    const peso = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      indices[i * 4] = hueso;
+      peso[i * 4] = 1;
+    }
+    c.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4));
+    c.setAttribute('skinWeight', new THREE.BufferAttribute(peso, 4));
+    g.push(c);
+  };
+  for (const m of [-1, 1]) {
+    for (const d of [-0.096, -0.032, 0.032, 0.096])
+      poner(
+        m * MANO.x + d,
+        MANO.y - 0.035 - d * d * 3,
+        MANO.z - 0.235 + d * d * 6,
+        [-PI / 2 - 0.75, 0, 0],
+        2,
+      );
+    for (const d of [-0.14, -0.07, 0, 0.07, 0.14])
+      poner(m * PIE.x + d, PIE.y + 0.3 - d * d * 4.5, PIE.z - 0.07, [-0.5, 0, -d * 2.2], 0);
+  }
+  return unir(g);
+}
+
+/** Bolso de cuero al costado. */
+function bolso(): THREE.BufferGeometry[] {
+  const CUERO = 0x94532c;
+  const [x, y, z] = [-0.75, 0.36, 0.3];
+  return [
+    pieza(redonda(0.23, 0.42, 0.52, 0.08), CUERO, { p: [x, y, z], r: [0, 0, 0.06] }),
+    pieza(redonda(0.06, 0.27, 0.54, 0.028), 0xa9683a, {
+      p: [x - 0.115, y + 0.085, z],
+      r: [0, 0, 0.03],
+    }),
+    pieza(redonda(0.05, 0.2, 0.09, 0.02), 0x74401f, {
+      p: [x - 0.14, y - 0.06, z],
+      r: [0, 0, 0.03],
+    }),
+    pieza(redonda(0.03, 0.07, 0.12, 0.012), 0xe0b95c, { p: [x - 0.166, y - 0.05, z] }),
+    pieza(redonda(0.2, 0.09, 0.1, 0.03), 0x74401f, { p: [x + 0.03, y + 0.24, z] }),
+  ];
 }

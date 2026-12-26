@@ -1,9 +1,8 @@
-import { crearPartitura, type Nota } from '../logica/partitura';
+import { hertz, mezclar } from './cancion';
 
 type Onda = OscillatorType;
-const hertz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-/** Segundos de música que se dejan programados por adelantado. */
-const ADELANTO = 0.45;
+/** Suficiente para cuerdas pulsadas, y ocupa menos memoria que 44.100. */
+const MUESTREO = 32000;
 
 /** Volumen general, efectos y música, cada uno con su control. */
 interface Mesa {
@@ -27,15 +26,15 @@ export class Sonido {
   private racha = 0;
   private ultimo = 0;
 
-  private partitura = crearPartitura();
-  private inicioVuelta = 0;
-  private siguiente = 0;
+  private pista: Float32Array | null = null;
+  private musicaFuente: AudioBufferSourceNode | null = null;
+  private apurada = false;
 
   constructor(
     private conEfectos: boolean,
     private conMusica: boolean,
   ) {
-    window.setInterval(() => this.adelantarMusica(), 90);
+    this.preparar(mezclar(MUESTREO));
     // Nada debe seguir sonando con el teléfono guardado
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
@@ -96,8 +95,7 @@ export class Sonido {
     tono.connect(tonoG);
     tono.start();
     this.rodar = { ganancia, filtro, tono, tonoG };
-    this.inicioVuelta = ctx.currentTime + 0.12;
-    this.siguiente = 0;
+    this.ponerMusica();
   }
 
   efectos(activos: boolean): void {
@@ -107,6 +105,12 @@ export class Sonido {
   musica(activa: boolean): void {
     this.conMusica = activa;
     this.mover(this.mesa?.musica.gain, activa ? 0.55 : 0);
+  }
+  /** Con el tinto, el trío también se acelera. */
+  acelerar(si: boolean): void {
+    if (si === this.apurada) return;
+    this.apurada = si;
+    this.mover(this.musicaFuente?.playbackRate, si ? 1.12 : 1, 0.25);
   }
   /** En los menús la música suena de fondo, como desde la casa de al lado. */
   lejana(si: boolean): void {
@@ -118,22 +122,32 @@ export class Sonido {
 
   // ------------------------------------------------------------------ Música
 
-  private adelantarMusica(): void {
-    if (!this.ctx || this.ctx.state !== 'running' || !this.mesa) return;
-    const ahora = this.ctx.currentTime;
-    const { notas, dura } = this.partitura;
-    for (;;) {
-      const n = notas[this.siguiente];
-      const t = this.inicioVuelta + n.t;
-      if (t > ahora + ADELANTO) return;
-      // Si el teléfono se quedó atrás, salta lo que ya pasó en vez de amontonarlo
-      if (this.conMusica && t > ahora - 0.02)
-        tocar(this.ctx, this.mesa.musica, this.ruido!, n, Math.max(ahora, t));
-      if (++this.siguiente === notas.length) {
-        this.siguiente = 0;
-        this.inicioVuelta += dura;
+  /** Trabaja unos milisegundos por vez para no trabar la pantalla. */
+  private preparar(obra: Generator<void, Float32Array>): void {
+    const hasta = performance.now() + 7;
+    while (performance.now() < hasta) {
+      const r = obra.next();
+      if (r.done) {
+        this.pista = r.value;
+        this.ponerMusica();
+        return;
       }
     }
+    window.setTimeout(() => this.preparar(obra), 9);
+  }
+
+  /** Suena en cuanto coinciden las dos cosas: pista lista y permiso del teléfono. */
+  private ponerMusica(): void {
+    if (!this.ctx || !this.mesa || !this.pista || this.musicaFuente) return;
+    const b = this.ctx.createBuffer(1, this.pista.length, MUESTREO);
+    b.getChannelData(0).set(this.pista);
+    const f = this.ctx.createBufferSource();
+    f.buffer = b;
+    f.loop = true;
+    f.connect(this.mesa.musica);
+    f.start(this.ctx.currentTime + 0.1);
+    this.musicaFuente = f;
+    this.pista = null;
   }
 
   // ------------------------------------------------------------------ Efectos
@@ -183,11 +197,11 @@ export class Sonido {
   }
 
   /** Un "plop" redondo de madera, con un mordisco crocante encima. */
-  bunuelo(): void {
+  pan(): void {
     const ahora = performance.now();
     this.racha = ahora - this.ultimo < 700 ? (this.racha + 1) % 5 : 0;
     this.ultimo = ahora;
-    const f = hertz([67, 71, 74, 71, 76][this.racha]);
+    const f = hertz([69, 76, 81, 76, 83][this.racha]);
     this.nota(f * 0.55, f, 0.07, 0.34);
     this.nota(f, f * 0.995, 0.24, 0.3, 'sine', 0.03);
     this.nota(f * 3.98, f * 3.9, 0.05, 0.09, 'sine', 0.03);
@@ -196,7 +210,7 @@ export class Sonido {
   /** Sorbo y arranque. */
   tinto(): void {
     this.soplo('bandpass', 500, 3200, 0.26, 0.6);
-    [67, 71, 74, 79].forEach((m, i) =>
+    [69, 76, 81, 88].forEach((m, i) =>
       this.nota(hertz(m), hertz(m), 0.3, 0.2, 'triangle', 0.2 + i * 0.055),
     );
     this.nota(90, 420, 0.7, 0.16, 'sawtooth', 0.24);
@@ -211,7 +225,7 @@ export class Sonido {
     this.soplo('lowpass', 900, 300, 0.16, 0.34);
   }
   voltereta(): void {
-    [74, 79, 83, 86].forEach((m, i) =>
+    [76, 81, 88, 93].forEach((m, i) =>
       this.nota(hertz(m), hertz(m), 0.24, 0.15, 'triangle', i * 0.06),
     );
   }
@@ -226,13 +240,13 @@ export class Sonido {
     this.nota(205, 112, 0.6, 0.19, 'sawtooth', 0.36);
   }
   fin(): void {
-    [67, 66, 64, 62, 55].forEach((m, i) =>
+    [76, 74, 71, 69, 57].forEach((m, i) =>
       this.nota(hertz(m), hertz(m) * 0.985, i === 4 ? 0.7 : 0.26, 0.2, 'triangle', 0.25 + i * 0.16),
     );
   }
   compra(): void {
-    this.nota(hertz(74), hertz(74), 0.12, 0.2, 'triangle');
-    this.nota(hertz(79), hertz(79), 0.3, 0.2, 'triangle', 0.1);
+    this.nota(hertz(76), hertz(76), 0.12, 0.2, 'triangle');
+    this.nota(hertz(81), hertz(81), 0.3, 0.2, 'triangle', 0.1);
   }
   toque(): void {
     this.nota(320, 440, 0.06, 0.13);
@@ -292,68 +306,4 @@ function raspar(
   f.connect(filtro).connect(g).connect(salida);
   f.start(t, Math.random() * 1.5);
   f.stop(t + dura + 0.02);
-}
-
-/** Toca una nota de la partitura con el timbre de su instrumento. */
-export function tocar(
-  ctx: BaseAudioContext,
-  salida: AudioNode,
-  ruido: AudioBuffer,
-  n: Nota,
-  t: number,
-): void {
-  const f = n.tono ? hertz(n.tono) : 0;
-  const v = n.fuerza;
-  switch (n.quien) {
-    case 'acordeon': {
-      // Dos lengüetas apenas desafinadas, con el sostenido del fuelle
-      const g = ctx.createGain();
-      const filtro = ctx.createBiquadFilter();
-      filtro.type = 'lowpass';
-      filtro.frequency.value = 2300;
-      const fin = t + n.dura;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.115 * v, t + 0.03);
-      g.gain.setValueAtTime(0.095 * v, Math.max(t + 0.031, fin - 0.05));
-      g.gain.linearRampToValueAtTime(0.0001, fin);
-      filtro.connect(g).connect(salida);
-      for (const [onda, desafine] of [
-        ['sawtooth', -6],
-        ['square', 6],
-      ] as [Onda, number][]) {
-        const o = ctx.createOscillator();
-        o.type = onda;
-        o.frequency.value = f;
-        o.detune.value = desafine;
-        o.connect(filtro);
-        o.start(t);
-        o.stop(fin + 0.02);
-      }
-      break;
-    }
-    case 'marimba':
-      voz(ctx, salida, 'sine', f, f, t, 0.55, 0.34 * v, 0.004);
-      voz(ctx, salida, 'sine', f * 3.98, f * 3.98, t, 0.1, 0.1 * v, 0.003);
-      voz(ctx, salida, 'triangle', f / 2, f / 2, t, 0.3, 0.07 * v, 0.004);
-      break;
-    case 'tiple':
-      voz(ctx, salida, 'triangle', f, f, t, n.dura, 0.13 * v, 0.003);
-      voz(ctx, salida, 'sawtooth', f * 2, f * 2, t, n.dura * 0.5, 0.026 * v, 0.003);
-      break;
-    case 'bajo':
-      voz(ctx, salida, 'triangle', f, f, t, n.dura, 0.42 * v, 0.012);
-      voz(ctx, salida, 'sine', f * 2, f * 2, t, n.dura * 0.6, 0.14 * v, 0.008);
-      break;
-    case 'tambora':
-      voz(ctx, salida, 'sine', 128, 62, t, n.dura, 0.5 * v, 0.004);
-      raspar(ctx, salida, ruido, 'lowpass', 700, 240, t, 0.05, 0.16 * v);
-      break;
-    case 'llamador':
-      voz(ctx, salida, 'sine', 370, 285, t, n.dura, 0.17 * v, 0.003);
-      raspar(ctx, salida, ruido, 'bandpass', 1500, 1100, t, 0.03, 0.13 * v);
-      break;
-    case 'guacharaca':
-      raspar(ctx, salida, ruido, 'bandpass', 4200, 6200, t, n.dura, 0.3 * v);
-      break;
-  }
 }

@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import {
   conSombra,
+  entintarCopias,
   doblar,
   matBrillo,
-  matJuguete,
   matMate,
   matMetal,
-  matOso,
   uBorde,
 } from './material';
 import {
@@ -21,6 +20,8 @@ import {
 } from './modelos';
 
 const VISIBLE = 185;
+/** Lo menudo se siembra solo hasta donde la loma y la niebla lo dejan ver. */
+const MENUDO = 122;
 const ATRAS = 14;
 const ORILLA = 6.4;
 
@@ -173,6 +174,7 @@ function franja(columnas: number[], subir: number, largoTextura: number, anchoTe
 /** Copias de un mismo modelo dibujadas de una sola vez. */
 export class Copias {
   malla: THREE.InstancedMesh;
+  private linea: THREE.InstancedMesh | null = null;
   private n = 0;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -185,11 +187,13 @@ export class Copias {
     material: THREE.Material,
     private capacidad: number,
     sombra = false,
+    tinta = false,
   ) {
     this.malla = new THREE.InstancedMesh(geo, material, capacidad);
     this.malla.frustumCulled = false;
     this.malla.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (sombra) conSombra(this.malla);
+    if (tinta) this.linea = entintarCopias(this.malla, capacidad);
   }
   empezar(): void {
     this.n = 0;
@@ -221,6 +225,7 @@ export class Copias {
   }
   terminar(): void {
     this.malla.count = this.n;
+    if (this.linea) this.linea.count = this.n;
     this.malla.instanceMatrix.needsUpdate = true;
     if (this.malla.instanceColor) this.malla.instanceColor.needsUpdate = true;
   }
@@ -451,7 +456,6 @@ export class Paisaje {
     color(this.ambiente.groundColor, a.suelo, b.suelo);
     this.ambiente.intensity = num(a.fuerzaAmbiente, b.fuerzaAmbiente);
     const reflejo = 1 - this.cieloU.uNoche.value * 0.5;
-    matJuguete.envMapIntensity = matOso.envMapIntensity = 0.3 * reflejo;
     matMetal.envMapIntensity = 0.8 * reflejo;
     uBorde.value.copy(this.cieloU.uBajo.value).lerp(this.cieloU.uSol.value, 0.5);
     this.matNube.color
@@ -498,13 +502,13 @@ export class Paisaje {
           this.palmas.poner(cerca, alturaLado(cerca) - 0.2, z0 - 12, t * 2, 0.75);
         }
       }
-    for (let k = Math.floor((s - ATRAS) / 3); k * 3 < s + 150; k++)
+    for (let k = Math.floor((s - ATRAS) / 3); k * 3 < s + MENUDO; k++)
       for (const lado of [-1, 1]) {
         if (fijo(Math.floor((k * 3) / TRAMO), lado * 7) > 0.78) continue;
         this.cercas.poner(lado * 7, 0, -(k * 3 - s));
       }
     // Matas floridas en la orilla, donde el concreto se junta con el pasto
-    for (let k = Math.floor((s - ATRAS) / 2.1); k * 2.1 < s + 95; k++)
+    for (let k = Math.floor((s - ATRAS) / 2.1); k * 2.1 < s + 70; k++)
       for (const lado of [-1, 1]) {
         if (fijo(k, lado * 19) < 0.35) continue;
         const x = lado * (6.35 + fijo(k, lado * 23) * 0.45);
@@ -519,9 +523,11 @@ export class Paisaje {
   private ponerCafetal(t: number, lado: number, z0: number): void {
     for (let f = 0; f < 6; f++)
       for (let c = 0; c < 4; c++) {
+        const z = z0 - f * 4 - (c % 2) * 2;
+        if (z < -MENUDO) continue;
         const x = lado * (8.9 + c * 2.5);
         const e = 1.05 + fijo(t * 6 + f, c + lado) * 0.35;
-        this.cafetos.poner(x, alturaLado(x) - 0.12, z0 - f * 4 - (c % 2) * 2, f + c * 2, e);
+        this.cafetos.poner(x, alturaLado(x) - 0.12, z, f + c * 2, e);
       }
   }
   private ponerPlatanera(t: number, lado: number, z0: number): void {

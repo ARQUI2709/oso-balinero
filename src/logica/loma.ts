@@ -1,7 +1,7 @@
 import { CARRILES, GRAVEDAD, RAMPA, VELOCIDAD_BASE, VELOCIDAD_EXTRA } from './constantes';
 import { crearAzar } from './azar';
 
-export type Clase = 'hueco' | 'vaca' | 'puesto' | 'rampa' | 'bunuelo' | 'tinto';
+export type Clase = 'hueco' | 'vaca' | 'puesto' | 'rampa' | 'pan' | 'tinto';
 
 export interface Objeto {
   id: number;
@@ -13,6 +13,11 @@ export interface Objeto {
   /** Cuánto camina hacia los lados (solo vacas). */
   amplitud: number;
   fase: number;
+  /** Los panes de un salto recuerdan su rampa y su puesto en el arco. */
+  rampa?: Objeto;
+  orden?: number;
+  /** Va camino al oso. */
+  atraido?: boolean;
   /** Ya fue recogido o golpeado. */
   usado: boolean;
 }
@@ -27,6 +32,15 @@ export function tiempoVuelo(velocidad: number): number {
 
 export function velocidadObjetivo(s: number, extra: number): number {
   return VELOCIDAD_BASE + extra + VELOCIDAD_EXTRA * (1 - Math.exp(-s / 1600));
+}
+
+const PANES_POR_SALTO = 7;
+
+/** Pone un pan sobre la curva que haría el oso si saltara a esta velocidad. */
+export function ubicarEnArco(pan: Objeto, velocidad: number): void {
+  const t = (tiempoVuelo(velocidad) * pan.orden!) / (PANES_POR_SALTO + 1);
+  pan.s = pan.rampa!.s + RAMPA.largo + velocidad * t;
+  pan.y = RAMPA.alto + impulsoSalto(velocidad) * t - (GRAVEDAD * t * t) / 2 + 0.7;
 }
 
 /** Posición lateral de un objeto en un instante. */
@@ -62,8 +76,8 @@ export class Loma {
     }
   }
 
-  private poner(clase: Clase, s: number, x: number, y = 0, amplitud = 0): void {
-    this.objetos.push({
+  private poner(clase: Clase, s: number, x: number, y = 0, amplitud = 0): Objeto {
+    const nuevo: Objeto = {
       id: this.id++,
       clase,
       s,
@@ -72,7 +86,9 @@ export class Loma {
       amplitud,
       fase: this.azar() * Math.PI * 2,
       usado: false,
-    });
+    };
+    this.objetos.push(nuevo);
+    return nuevo;
   }
 
   private crearFila(): void {
@@ -109,15 +125,15 @@ export class Loma {
     }
 
     if (this.azar() < 0.65) {
-      for (let i = -2; i <= 2; i++) this.poner('bunuelo', s + i * 2.3, CARRILES[libre], 0.7);
+      for (let i = -2; i <= 2; i++) this.poner('pan', s + i * 2.3, CARRILES[libre], 0.7);
     }
     this.libreAnterior = libre;
 
     const hueco = Math.max(16, v * (1.3 - dificultad * 0.35));
     if (s > this.proximoTinto) {
-      // Va en el carril libre y con un caminito de buñuelos que lleva hasta él
+      // Va en el carril libre y con un caminito de panes que lleva hasta él
       const donde = s + hueco / 2 + 7;
-      for (const d of [6.6, 4.4, 2.2]) this.poner('bunuelo', donde - d, CARRILES[libre], 0.7);
+      for (const d of [6.6, 4.4, 2.2]) this.poner('pan', donde - d, CARRILES[libre], 0.7);
       this.poner('tinto', donde, CARRILES[libre], 0.75);
       this.proximoTinto = s + 240 + this.azar() * 140;
       this.siguiente = s + hueco + 14;
@@ -137,17 +153,15 @@ export class Loma {
     const carril = this.elegirLibre();
     const x = CARRILES[carril];
     const fin = s + RAMPA.largo;
-    this.poner('rampa', s, x);
+    const rampa = this.poner('rampa', s, x);
     if (this.azar() < 0.6) this.poner('puesto', fin + 4, x);
-
-    const total = tiempoVuelo(v);
-    const vy = impulsoSalto(v);
-    for (let i = 1; i <= 7; i++) {
-      const t = (total * i) / 8;
-      const y = RAMPA.alto + vy * t - (GRAVEDAD * t * t) / 2;
-      this.poner('bunuelo', fin + v * t, x, y + 0.7);
+    for (let orden = 1; orden <= PANES_POR_SALTO; orden++) {
+      const pan = this.poner('pan', fin, x);
+      pan.rampa = rampa;
+      pan.orden = orden;
+      ubicarEnArco(pan, v);
     }
     this.libreAnterior = carril;
-    this.siguiente = fin + (v + 6) * total + 10;
+    this.siguiente = fin + (v + 9) * tiempoVuelo(v + 9) + 10;
   }
 }

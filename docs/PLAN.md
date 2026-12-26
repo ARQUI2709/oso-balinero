@@ -1,19 +1,19 @@
 # Oso Balinero (nombre provisional) — Plan de desarrollo
 
-Estado: Nivel 10/11 — primera versión aprobada por David en iPhone; versión 0.2.1 con acabado, música e íconos · Última actualización: 2026-12-26
+Estado: Nivel 10/11 — versión 0.3.0 publicada, en ajustes con lo que David prueba en su iPhone · Última actualización: 2026-12-26
 
 ## 1. Misión (aprobado)
 - Problema: los juegos de bajar lomas cansan por la publicidad, la repetición y el progreso que se pierde. Este es uno con identidad colombiana y sin esos problemas.
 - Para quién: público general.
 - Dónde lo usa: iPhone, como PWA instalada en la pantalla de inicio; un jugador; sin conexión después de la primera carga.
-- Cómo debe funcionar: un oso de anteojos baja una loma infinita en 3D en un carro de balineras. Esquiva, salta, hace volteretas, recoge buñuelos y compra mejoras permanentes.
-- Primera versión: 1 personaje, 1 loma, 3 obstáculos, saltos con voltereta, buñuelos y 3 mejoras.
+- Cómo debe funcionar: un oso de anteojos baja una loma infinita en 3D en un carro de balineras. Esquiva, salta, hace volteretas, recoge panes y compra mejoras permanentes.
+- Primera versión: 1 personaje, 1 loma, 3 obstáculos, saltos con voltereta, panes y 3 mejoras.
 - Fuera de alcance por ahora: publicidad, compras, cuentas de usuario, multijugador, tiendas de apps.
 - Terminado cuando:
   - corre fluido en el iPhone de David (meta: 60 cuadros por segundo);
   - alguien que no lo conoce lo juega sin instrucciones;
   - abre sin conexión;
-  - al cerrarlo y volverlo a abrir conserva buñuelos, mejoras y récord.
+  - al cerrarlo y volverlo a abrir conserva panes, mejoras y récord.
 
 ## 2. Diseño (aprobado)
 
@@ -30,17 +30,17 @@ flowchart TD
   D -- Sí --> H
   H --> I{¿Le quedan balineras?}
   I -- Sí --> J[Frena, breve protección] --> C
-  I -- No --> K[Resultado: distancia y buñuelos]
+  I -- No --> K[Resultado: distancia y panes]
   K --> L{¿Va al taller?}
   L -- Sí --> M[Taller] --> B
   L -- No --> B
 ```
 
 ### Pantallas y estados
-1. **Inicio**: el oso en la cima, récord, buñuelos y botón al taller. Tocar la loma arranca.
-2. **Carrera**: distancia, buñuelos y balineras restantes. Botón de pausa.
+1. **Inicio**: el oso en la cima, récord, panes y botón al taller. Tocar la loma arranca.
+2. **Carrera**: distancia, panes y balineras restantes. Botón de pausa.
 3. **Pausa**: seguir, reiniciar, sonido. También entra sola si se sale de la app.
-4. **Resultado**: distancia, récord y buñuelos ganados. "Otra vez" es el botón principal.
+4. **Resultado**: distancia, récord y panes ganados. "Otra vez" es el botón principal.
 5. **Taller**: tres mejoras con nivel y precio.
 
 ### Control
@@ -52,7 +52,9 @@ flowchart TD
 - Se empieza con 3 balineras (vidas). Cada choque o mala caída quita una.
 - La velocidad sube con la distancia.
 - Obstáculos: huecos, vacas y puestos de fruta.
-- El tinto da turbo; durante el turbo los puestos de fruta se atraviesan.
+- El tinto dura 3,6 s o más: arranque inmediato, nada detiene al oso y atrae los panes de todo el camino.
+- La voltereta da un empujón corto (1 s) y 3 panes; solo rompe puestos de fruta.
+- Los panes de cada salto se acomodan a la velocidad con que llega el oso.
 
 ### Mejoras (permanentes)
 | Mejora | Efecto |
@@ -64,7 +66,7 @@ flowchart TD
 ### Aspecto
 - 3D de formas simples y colores vivos, cámara detrás del oso.
 - Primera loma: Eje Cafetero, con cafetales, palmas de cera y casas de colores.
-- Oso con sombrero aguadeño, sin ruana.
+- Oso de anteojos según la ilustración de David: línea de tinta, pelaje negro azulado, ojos ámbar, sombrero de ala ondulada, manta tejida, vendas y bolso de cuero.
 
 ## 3. Arquitectura (aprobado)
 
@@ -104,7 +106,7 @@ Vite + TypeScript + Three.js, git, Prettier y publicación automática (`.github
 ## 5. Modelo de datos
 | Entidad | Campo | Tipo | Notas |
 |---|---|---|---|
-| Partida (se guarda) | bunuelos, record | entero ≥ 0 | |
+| Partida (se guarda) | panes, record | entero ≥ 0 | |
 | | mejoras: balineras, timon, termo | entero 0–5 | |
 | | sonido, musica | booleano | efectos y música por separado |
 | | sabeGirar, sabeVoltear, sabeTinto | booleano | controlan las pistas |
@@ -117,8 +119,12 @@ Vite + TypeScript + Three.js, git, Prettier y publicación automática (`.github
 |---|---|---|
 | Caer derecho | exactamente 60° de desviación | cuenta como derecho |
 | Choque con protección activa | dos vacas seguidas | solo quita una balinera |
-| Turbo | puesto / vaca | rompe el puesto / la vaca sí golpea |
-| Compra | buñuelos exactos / uno menos | compra / no compra |
+| Empujón de voltereta | puesto / vaca | rompe el puesto / la vaca sí golpea |
+| Tinto | vaca, hueco o puesto | nada quita balineras; al acabarse queda 1 s a salvo |
+| Tinto contra voltereta | distancia ganada | el tinto da más de 4 veces lo de una voltereta |
+| Panes del salto | de 9 a 52 m/s | se recogen los 7 |
+| Ahorros de la versión anterior | guardados como buñuelos | pasan a ser panes |
+| Compra | panes exactos / uno menos | compra / no compra |
 | Nivel máximo | nivel 5 | no vende más |
 | Loma pasable | piloto automático, 40 lomas, 3.000 m | siempre llega |
 | Sin línea segura | no girar nunca | se pierde antes de 700 m (mediana) |
@@ -133,12 +139,12 @@ Simulación a paso fijo de 1/120 s; la loma se genera por filas y descarta lo qu
 ## 9. Integración
 Recorrido en navegador con toques simulados: inicio → girar → pausa → seguir → resultado → recargar sin conexión.
 
-## 10. Pruebas — 27/27 superadas
+## 10. Pruebas — 34/34 superadas
 Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezcla de la música y confirme la fluidez con sombras.
 
 ## 11. Entrega y mantenimiento
 - URL: https://arqui2709.github.io/oso-balinero/
-- Versión: 0.2.1
+- Versión: 0.3.0
 - Íconos: se redibujan con `herramientas/icono.html` si cambia el oso.
 - Calidad: si el teléfono no alcanza, baja nitidez y luego sombras; si eso no ayuda, la devuelve.
 - Respaldos: el código en GitHub; el progreso vive solo en cada teléfono.
@@ -159,3 +165,8 @@ Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezc
 - 2026-12-26 — Nombre por definir — David duda de "Oso Balinero"
 - 2026-12-26 — El oso pasa a ser una sola figura esculpida (`oso.ts`) con cara, pechera y patas pintadas; antes eran piezas sueltas y se veía extraño — pedido de David
 - 2026-12-26 — Balineras rehechas como rodamientos: aro macizo, canal oscura y nueve bolas — parecían ruedas de radios
+- 2026-12-26 — Pausa no respondía con otro dedo en pantalla, y Volver y Salir morían con una versión nueva en espera: corregido (0.2.2) — reportado por David
+- 2026-12-26 — Panes en vez de buñuelos — "nada más colombiano que el pan con tinto", David
+- 2026-12-26 — Tinto y voltereta dejan de dar lo mismo; panes con imán — David notó que el tinto no se sentía y que a mucha velocidad se perdían panes
+- 2026-12-26 — Pasillo fiestero original (la menor, 79 s) para bandola, tiple, guitarra y cucharas, en lugar de la parranda — música tradicional del Eje Cafetero, pedida por David
+- 2026-12-26 — Oso rehecho con la estética de la ilustración que envió David. Vuelve a llevar una prenda (manta corta) porque la ilustración la trae; antes había pedido quitar la ruana

@@ -59,8 +59,13 @@ export function esculpir(v: Volumen, min: P3, max: P3, celda: number): Superfici
   const valor = new Float32Array(nx * ny * nz);
   for (let k = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++)
-        valor[en(i, j, k)] = v(min[0] + i * celda, min[1] + j * celda, min[2] + k * celda);
+      for (let i = 0; i < nx; i++) {
+        const d = v(min[0] + i * celda, min[1] + j * celda, min[2] + k * celda);
+        valor[en(i, j, k)] = d;
+        // Lejos de la superficie no hace falta medir cada punto
+        for (let salto = Math.floor((Math.abs(d) * 0.45) / celda); salto > 0 && i < nx - 1; salto--)
+          valor[en(++i, j, k)] = d;
+      }
 
   // Un punto por cada cubo que la superficie atraviesa
   const punto = new Int32Array(nx * ny * nz).fill(-1);

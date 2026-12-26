@@ -62,33 +62,33 @@ export function geoVaca() {
   const N = 0x2a2422;
   const R = 0xf0a59c;
   const g = [
-    pieza(new RoundedBoxGeometry(1.75, 0.84, 0.8, 5, 0.32), B, { p: [0.06, 1.08, 0] }),
-    pieza(esfera(16), B, { p: [-0.62, 1.16, 0], e: [0.46, 0.44, 0.39] }),
-    pieza(new THREE.CapsuleGeometry(0.21, 0.36, 5, 12), B, {
+    pieza(new RoundedBoxGeometry(1.75, 0.84, 0.8, 3, 0.32), B, { p: [0.06, 1.08, 0] }),
+    pieza(esfera(12), B, { p: [-0.62, 1.16, 0], e: [0.46, 0.44, 0.39] }),
+    pieza(new THREE.CapsuleGeometry(0.21, 0.36, 3, 10), B, {
       p: [-0.92, 1.38, 0],
       r: [0, 0, 0.85],
     }),
-    pieza(new RoundedBoxGeometry(0.5, 0.42, 0.42, 4, 0.17), B, {
+    pieza(new RoundedBoxGeometry(0.5, 0.42, 0.42, 2, 0.17), B, {
       p: [-1.2, 1.62, 0],
       r: [0, 0, 0.18],
     }),
-    pieza(new RoundedBoxGeometry(0.3, 0.3, 0.4, 4, 0.13), R, {
+    pieza(new RoundedBoxGeometry(0.3, 0.3, 0.4, 2, 0.13), R, {
       p: [-1.45, 1.51, 0],
       r: [0, 0, 0.18],
     }),
     pieza(cil(0.035, 0.025, 0.72, 6), B, { p: [0.98, 1.02, 0], r: [0, 0, 0.14] }),
     pieza(esfera(8), N, { p: [1.04, 0.64, 0], e: [0.08, 0.15, 0.08] }),
-    pieza(esfera(10), R, { p: [0.48, 0.68, 0], e: [0.22, 0.14, 0.2] }),
+    pieza(esfera(8), R, { p: [0.48, 0.68, 0], e: [0.22, 0.14, 0.2] }),
     // Manchas
-    pieza(esfera(14), N, { p: [0.42, 1.2, 0.3], e: [0.34, 0.27, 0.13] }),
-    pieza(esfera(14), N, { p: [-0.3, 1.02, 0.33], e: [0.2, 0.17, 0.09] }),
-    pieza(esfera(14), N, { p: [0.15, 1.4, -0.12], e: [0.4, 0.13, 0.3] }),
-    pieza(esfera(14), N, { p: [-0.36, 1.1, -0.33], e: [0.3, 0.24, 0.1] }),
-    pieza(esfera(14), N, { p: [0.62, 1.05, -0.32], e: [0.24, 0.26, 0.11] }),
+    pieza(esfera(9), N, { p: [0.42, 1.2, 0.3], e: [0.34, 0.27, 0.13] }),
+    pieza(esfera(9), N, { p: [-0.3, 1.02, 0.33], e: [0.2, 0.17, 0.09] }),
+    pieza(esfera(9), N, { p: [0.15, 1.4, -0.12], e: [0.4, 0.13, 0.3] }),
+    pieza(esfera(9), N, { p: [-0.36, 1.1, -0.33], e: [0.3, 0.24, 0.1] }),
+    pieza(esfera(9), N, { p: [0.62, 1.05, -0.32], e: [0.24, 0.26, 0.11] }),
   ];
   for (const z of [-1, 1]) {
     g.push(
-      pieza(esfera(10), N, {
+      pieza(esfera(8), N, {
         p: [-1.05, 1.72, z * 0.36],
         e: [0.09, 0.09, 0.2],
         r: [z * 0.35, 0, 0],
@@ -97,7 +97,7 @@ export function geoVaca() {
         p: [-1.1, 1.92, z * 0.17],
         r: [z * 0.35, 0, 0.2],
       }),
-      pieza(esfera(10), 0xffffff, { p: [-1.33, 1.7, z * 0.19], e: [0.07, 0.08, 0.05] }),
+      pieza(esfera(8), 0xffffff, { p: [-1.33, 1.7, z * 0.19], e: [0.07, 0.08, 0.05] }),
       pieza(esfera(8), 0x17100e, { p: [-1.36, 1.7, z * 0.215], e: [0.045, 0.055, 0.035] }),
       pieza(esfera(6), 0xa85d58, { p: [-1.6, 1.53, z * 0.09], e: 0.032 }),
     );
@@ -133,7 +133,7 @@ export function geoPuesto() {
     for (let i = 0; i < 5; i++) {
       const arriba = i > 3;
       g.push(
-        pieza(esfera(9), frutas[f], {
+        pieza(esfera(7), frutas[f], {
           p: [
             -0.92 + f * 0.46 + (arriba ? 0 : ((i % 2) - 0.5) * 0.21),
             arriba ? 1.24 : 1.07,
@@ -186,22 +186,6 @@ export function geoRampa() {
       pieza(cil(0.08, 0.08, alto / 2, 8), GUADUA, { p: [x, alto / 4, -largo / 2] }),
     );
   return unir(g);
-}
-
-export function geoBunuelo() {
-  const b = new THREE.IcosahedronGeometry(1, 3);
-  const p = b.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    v.multiplyScalar(
-      1 + 0.035 * Math.sin(v.x * 7 + 1) * Math.sin(v.y * 6) + 0.02 * Math.sin(v.z * 11),
-    );
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  const g = pieza(b, 0xf2a02c, { e: 0.37 });
-  const luz = pieza(esfera(8), 0xffe09a, { p: [-0.13, 0.2, 0.23], e: [0.08, 0.06, 0.05] });
-  return unir([g, luz]);
 }
 
 /** Taza grande de tinto con su plato, vista desde atrás del oso. */

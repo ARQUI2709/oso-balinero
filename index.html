@@ -36,6 +36,18 @@
           stroke-linecap="round"
         />
       </symbol>
+      <symbol id="s-taza" viewBox="0 0 24 24">
+        <path
+          d="M3.5 9h13.2v1.2h1.4a3.4 3.4 0 0 1 0 6.8h-1.9a6.7 6.7 0 0 1-12.7-3zM16.7 12.3v2.6h1.2a1.3 1.3 0 0 0 0-2.6zM2.5 20h15.6v1.8H2.5z"
+        />
+        <path
+          d="M7.2 7c-1.4-1.6 1.2-2.3 0-4.2M11.6 7c-1.4-1.6 1.2-2.3 0-4.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        />
+      </symbol>
       <symbol id="s-rayo" viewBox="0 0 24 24">
         <path d="M14.5 1.5 4.6 13.4h5.9L8.6 22.5l10.8-12.6h-6.3z" />
       </symbol>
@@ -50,7 +62,7 @@
         <p id="toca">Toca para bajar</p>
         <div class="marcador">
           <p><small>Récord</small><b id="i-record">0 m</b></p>
-          <p><small>Buñuelos</small><b id="i-bunuelos" class="bunuelo">0</b></p>
+          <p><small>Panes</small><b id="i-panes" class="pan">0</b></p>
         </div>
         <div class="fila">
           <button id="b-taller" class="boton">Taller</button>
@@ -69,7 +81,7 @@
       <div class="arriba">
         <div>
           <b id="h-distancia">0 m</b>
-          <span id="h-bunuelos" class="bunuelo">0</span>
+          <span id="h-panes" class="pan">0</span>
         </div>
         <div class="derecha">
           <div id="h-vidas" role="img" aria-label="3 balineras"><i></i><i></i><i></i></div>
@@ -79,7 +91,8 @@
       <p id="aviso" role="status"></p>
       <p id="pista"></p>
       <div id="h-turbo">
-        <svg><use href="#s-rayo" /></svg><span><i></i></span>
+        <svg class="rayo"><use href="#s-rayo" /></svg><svg class="taza"><use href="#s-taza" /></svg
+        ><span><i></i></span>
       </div>
     </div>
 
@@ -105,7 +118,7 @@
         <h2 id="r-titulo">Se acabaron las balineras</h2>
         <p id="r-distancia">0 m</p>
         <p id="r-record"></p>
-        <p id="r-bunuelos"></p>
+        <p id="r-panes"></p>
         <button id="b-otra" class="boton">Otra vez</button>
         <button id="b-taller2" class="boton claro">Taller</button>
       </div>
@@ -114,7 +127,7 @@
     <section id="taller" class="pantalla velo">
       <div class="aviso">
         <h2>Taller</h2>
-        <p id="t-bunuelos" class="bunuelo"></p>
+        <p id="t-panes" class="pan"></p>
         <div id="t-lista"></div>
         <button id="b-bajar" class="boton">Bajar la loma</button>
         <button id="b-volver" class="boton claro">Volver</button>
