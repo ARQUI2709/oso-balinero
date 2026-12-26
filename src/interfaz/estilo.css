@@ -333,6 +333,24 @@ button:focus-visible {
 #aviso.ver {
   animation: brincar 1s ease-out;
 }
+#aviso.anuncio {
+  font-size: 40px;
+  color: var(--crema);
+}
+#aviso.anuncio.ver {
+  animation-duration: 2.4s;
+}
+#aviso small,
+#aviso em {
+  display: block;
+  font-size: 22px;
+  font-style: normal;
+  color: var(--mostaza);
+}
+#aviso em {
+  margin-top: 6px;
+  color: #a8e07a;
+}
 @keyframes brincar {
   0% {
     opacity: 0;

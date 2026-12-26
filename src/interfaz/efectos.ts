@@ -123,3 +123,105 @@ export const texturaRayoLuz = () =>
     c.fillStyle = g;
     c.fillRect(0, 0, 4, 128);
   });
+
+/** Aguacero: trazos que caen alrededor de la cámara. Los mueve la tarjeta gráfica. */
+export class Lluvia {
+  malla: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  constructor(gotas = 420) {
+    const base = new THREE.PlaneGeometry(1, 1);
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = base.index;
+    g.setAttribute('position', base.attributes.position);
+    const semilla = new Float32Array(gotas * 3);
+    for (let i = 0; i < semilla.length; i++) semilla[i] = Math.random();
+    g.setAttribute('aSemilla', new THREE.InstancedBufferAttribute(semilla, 3));
+    g.instanceCount = gotas;
+    this.malla = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uTiempo: { value: 0 },
+          uAvance: { value: 0 },
+          uFuerza: { value: 0 },
+          uVelocidad: { value: 0 },
+        },
+        vertexShader: `uniform float uTiempo,uAvance,uVelocidad; attribute vec3 aSemilla; varying float vA;
+          void main(){
+            float caida=26.+aSemilla.x*8.;
+            vec3 p=vec3((aSemilla.x-.5)*24., mod(aSemilla.y*17.-uTiempo*caida,17.)-3.5,
+              mod(aSemilla.z*46.+uAvance,46.)-38.);
+            // El trazo se inclina hacia la cámara según la velocidad del carro
+            vec3 dir=vec3(.04,1.,-uVelocidad/caida)*.045*caida*.62;
+            vec4 v=viewMatrix*vec4(p+dir*position.y,1.);
+            v.x+=position.x*.028; vA=.5+position.y;
+            gl_Position=projectionMatrix*v;
+          }`,
+        fragmentShader: `uniform float uFuerza; varying float vA;
+          void main(){ gl_FragColor=vec4(.88,.94,1.,(1.-vA*.7)*.8*uFuerza); }`,
+      }),
+    );
+    this.malla.frustumCulled = false;
+    this.malla.renderOrder = 6;
+    this.malla.visible = false;
+  }
+  actualizar(fuerza: number, dt: number, s: number, velocidad: number): void {
+    const u = this.malla.material.uniforms;
+    this.malla.visible = fuerza > 0.01;
+    u.uFuerza.value = fuerza;
+    u.uTiempo.value += dt;
+    u.uAvance.value = s % 46;
+    u.uVelocidad.value = velocidad;
+  }
+}
+
+/** Tabla pintada del arco: número del kilómetro y lo que se viene. */
+export class Letrero {
+  malla: THREE.Mesh;
+  private lienzo = document.createElement('canvas');
+  private textura: THREE.CanvasTexture;
+  private escrito = '';
+  constructor(material: (t: THREE.Texture) => THREE.Material) {
+    this.lienzo.width = 1024;
+    this.lienzo.height = 256;
+    this.textura = new THREE.CanvasTexture(this.lienzo);
+    this.textura.colorSpace = THREE.SRGBColorSpace;
+    this.textura.anisotropy = 8;
+    this.malla = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 3.15), material(this.textura));
+    this.malla.frustumCulled = false;
+    // Si la tipografía llega después, se vuelve a pintar con ella
+    void document.fonts?.load("82px 'Bowlby One'").then(() => (this.escrito = ''));
+  }
+  escribir(km: number, nombre: string): void {
+    const clave = `${km}${nombre}`;
+    if (clave === this.escrito) return;
+    this.escrito = clave;
+    const c = this.lienzo.getContext('2d')!;
+    c.fillStyle = '#fff4dc';
+    c.fillRect(0, 0, 1024, 256);
+    c.fillStyle = '#d8322a';
+    c.fillRect(10, 10, 1004, 236);
+    c.fillStyle = '#f7b32b';
+    for (let i = 0; i < 26; i++)
+      for (const y of [30, 226]) {
+        c.save();
+        c.translate(32 + i * 38.4, y);
+        c.rotate(Math.PI / 4);
+        c.fillRect(-9, -9, 18, 18);
+        c.restore();
+      }
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#17457f';
+    c.beginPath();
+    c.roundRect(34, 56, 250, 144, 20);
+    c.fill();
+    c.fillStyle = '#fff4dc';
+    c.font = "400 82px 'Bowlby One', Impact, sans-serif";
+    c.fillText(`KM ${km}`, 159, 132, 226);
+    c.font = "400 78px 'Bowlby One', Impact, sans-serif";
+    c.fillText(nombre, 652, 132, 680);
+    this.textura.needsUpdate = true;
+  }
+}

@@ -7,6 +7,8 @@ import { escucharGestos } from './interfaz/gestos';
 import * as ui from './interfaz/pantallas';
 import { Sonido } from './interfaz/sonido';
 import { Carrera, type Suceso } from './logica/carrera';
+import { clima } from './logica/kilometros';
+import type { Clase } from './logica/loma';
 import { comprar } from './logica/mejoras';
 
 const PASO = 1 / 120;
@@ -37,6 +39,7 @@ function ir(p: ui.Pantalla): void {
   if (p !== 'carrera') {
     sonido.rodadura(0, false);
     sonido.acelerar(false);
+    sonido.lluvia(0);
   }
   sonido.lejana(p === 'pausa' || p === 'taller' || p === 'resultado');
 }
@@ -95,6 +98,13 @@ function alternar(cual: 'sonido' | 'musica'): void {
   guardar();
 }
 
+const AL_ROMPER: Partial<Record<Clase, string>> = {
+  vaca: '¡Permiso, vaca!',
+  puesto: '¡Jugo de frutas!',
+  piedra: '¡Piedra molida!',
+  valla: '¡Obra terminada!',
+};
+
 function atender(sucesos: Suceso[]): void {
   if (!sucesos.length) return;
   escena.mostrarSucesos(sucesos, carrera);
@@ -105,7 +115,7 @@ function atender(sucesos: Suceso[]): void {
         break;
       case 'tinto':
         sonido.tinto();
-        ui.avisar('¡Tinto! Nada te para');
+        ui.avisar('¡Tinto! Imparable');
         if (!partida.sabeTinto) {
           partida = { ...partida, sabeTinto: true };
           guardar();
@@ -141,10 +151,12 @@ function atender(sucesos: Suceso[]): void {
         break;
       case 'rompe':
         sonido.choque();
-        if (e.objeto.clase === 'vaca') {
-          sonido.mugido();
-          ui.avisar('¡Permiso, vaca!');
-        } else ui.avisar('¡Jugo de frutas!');
+        if (e.objeto.clase === 'vaca') sonido.mugido();
+        ui.avisar(AL_ROMPER[e.objeto.clase] ?? '¡Paso!');
+        break;
+      case 'kilometro':
+        sonido.kilometro();
+        ui.anunciarKm(e.km, e.premio);
         break;
       case 'fin':
         sonido.fin();
@@ -219,6 +231,7 @@ function avanzar(dt: number): void {
     explicarTinto();
     ui.pintarHud(carrera);
     sonido.acelerar(carrera.tinto > 0);
+    sonido.lluvia(clima(carrera.s).lluvia);
     sonido.rodadura(carrera.velocidad, carrera.enSuelo && !carrera.terminada);
     if (carrera.terminada && (tiempoFin += dt) > 1.25) terminar();
   }

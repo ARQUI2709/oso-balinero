@@ -1,5 +1,7 @@
 import {
   ACELERACION,
+  AGARRE,
+  PANES_POR_KM,
   PANES_POR_VUELTA,
   DURACION_VUELTA,
   GRAVEDAD,
@@ -15,13 +17,16 @@ import {
   TURBO_VELOCIDAD,
   VIDAS,
 } from './constantes';
+import { clima, dificultadEn, numeroKm } from './kilometros';
 import { Loma, impulsoSalto, ubicarEnArco, velocidadObjetivo, xEn, type Objeto } from './loma';
 import { duracionTinto, velocidadExtra, velocidadGiro, type Niveles } from './mejoras';
 
 export type Suceso =
   | { tipo: 'pan' | 'tinto' | 'choque' | 'rompe'; objeto: Objeto }
   | { tipo: 'salto' | 'caida' | 'malaCaida' | 'fin' }
-  | { tipo: 'voltereta'; vueltas: number };
+  | { tipo: 'voltereta'; vueltas: number }
+  /** Entró a un kilómetro nuevo. El premio es una balinera o, si están completas, panes. */
+  | { tipo: 'kilometro'; km: number; premio: 'balinera' | 'panes' };
 
 const VUELTA = Math.PI * 2;
 
@@ -32,10 +37,12 @@ export function desviacion(angulo: number): number {
 export const caeDerecho = (angulo: number) => desviacion(angulo) <= TOLERANCIA_CAIDA;
 
 /** Medidas de choque: lateral, a lo largo y altura que hay que superar. */
-const CAJAS = {
+export const CAJAS = {
   hueco: { x: 1.4, s: 0.9, alto: 0.25 },
   vaca: { x: 1.55, s: 0.85, alto: 1.6 },
   puesto: { x: 1.6, s: 0.9, alto: 2.1 },
+  piedra: { x: 1.5, s: 0.95, alto: 1.5 },
+  valla: { x: 2.75, s: 0.7, alto: 1.05 },
 } as const;
 
 export class Carrera {
@@ -60,6 +67,7 @@ export class Carrera {
   panes = 0;
   volteretas = 0;
   terminada = false;
+  km = 1;
   /** Posición lateral que pide el dedo. */
   objetivoX = 0;
   private sucesos: Suceso[] = [];
@@ -100,6 +108,7 @@ export class Carrera {
     }
 
     this.avanzar(dt);
+    this.revisarKilometro();
     this.loma.actualizar(this.s);
     this.acomodarSaltos();
     this.moverVertical(dt);
@@ -111,14 +120,34 @@ export class Carrera {
   private avanzar(dt: number): void {
     const empuje = this.tinto > 0 ? TINTO_VELOCIDAD : this.turbo > 0 ? TURBO_VELOCIDAD : 0;
     const meta = velocidadObjetivo(this.s, velocidadExtra(this.mejoras)) + empuje;
-    const cambio = (empuje > 0 ? 3 : meta < this.velocidad ? 2 : 1) * ACELERACION * dt;
+    const cambio = (empuje > 0 ? 3 : meta < this.velocidad ? 2 : 1) * this.segun(ACELERACION) * dt;
     this.velocidad += Math.max(-cambio, Math.min(cambio, meta - this.velocidad));
     this.s += this.velocidad * dt;
 
     const maximo = velocidadGiro(this.mejoras) * (this.enSuelo ? 1 : 0.7);
     const deseada = Math.max(-maximo, Math.min(maximo, (this.objetivoX - this.x) * 12));
-    this.velocidadLateral += (deseada - this.velocidadLateral) * Math.min(1, dt * 18);
+    this.velocidadLateral += (deseada - this.velocidadLateral) * Math.min(1, dt * this.agarre());
     this.x = limitar(this.x + this.velocidadLateral * dt);
+  }
+
+  /** Valor entre el del primer kilómetro y el de los más bravos. */
+  private segun({ inicio, final }: { inicio: number; final: number }): number {
+    return inicio + (final - inicio) * dificultadEn(this.km);
+  }
+
+  /** Con el piso mojado el carro patina: gira y frena de lado más tarde. */
+  private agarre(): number {
+    return AGARRE.seco + (AGARRE.mojado - AGARRE.seco) * clima(this.s).lluvia;
+  }
+
+  private revisarKilometro(): void {
+    const km = numeroKm(this.s);
+    if (km <= this.km) return;
+    this.km = km;
+    const premio = this.vidas < VIDAS ? 'balinera' : 'panes';
+    if (premio === 'balinera') this.vidas++;
+    else this.panes += PANES_POR_KM;
+    this.sucesos.push({ tipo: 'kilometro', km, premio });
   }
 
   private rampaDebajo(): number | null {
@@ -228,7 +257,7 @@ export class Carrera {
       }
       if (o.usado || o.clase === 'rampa') continue;
       const ds = Math.abs(o.s - this.s);
-      const dx = Math.abs(xEn(o, this.tiempo) - this.x);
+      const dx = Math.abs(xEn(o, this.tiempo, this.s) - this.x);
 
       if (o.clase === 'pan' || o.clase === 'tinto') {
         if (ds < 1 && dx < 1.05 && Math.abs(o.y - (this.y + 0.7)) < 1.5) {
@@ -264,7 +293,7 @@ export class Carrera {
     this.vidas--;
     this.turbo = 0;
     this.velocidad *= 0.45;
-    this.proteccion = PROTECCION;
+    this.proteccion = this.segun(PROTECCION);
     if (this.vidas <= 0) {
       this.terminada = true;
       this.sucesos.push({ tipo: 'fin' });

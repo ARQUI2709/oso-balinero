@@ -1,12 +1,22 @@
 import * as THREE from 'three';
 import { Carrera, type Suceso } from '../logica/carrera';
 import { RAMPA } from '../logica/constantes';
+import { clima } from '../logica/kilometros';
 import { xEn, type Objeto } from '../logica/loma';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Humo, texturaAro, texturaRayoLuz, texturaSombra } from './efectos';
+import { Humo, Lluvia, texturaAro, texturaRayoLuz, texturaSombra } from './efectos';
 import { doblar, matJuguete, matMate, matMetal, matTela, uCurva } from './material';
-import { geoHueco, geoPuesto, geoRampa, geoRayo, geoTinto, geoVaca } from './modelos';
-import { Copias, Paisaje } from './paisaje';
+import {
+  geoHueco,
+  geoPiedra,
+  geoPuesto,
+  geoRampa,
+  geoRayo,
+  geoTinto,
+  geoVaca,
+  geoValla,
+} from './modelos';
+import { Copias, Paisaje, alturaLado } from './paisaje';
 import { geoPan, pinturaPan } from './pan';
 import { RADIO_RUEDA, crearPersonaje } from './personaje';
 
@@ -14,6 +24,8 @@ const COLORES = {
   polvo: [0xe7c08c, 0xd9a765, 0xf3dcb6],
   chispa: [0xfff3b0, 0xffd23f, 0xff9a2e],
   fruta: [0xf28c1e, 0xe2392f, 0x8bbf3f, 0xf7c92f, 0xc98a4b],
+  piedra: [0x8f8378, 0x7a6a5c, 0xa89b8d],
+  tabla: [0xf47b20, 0xfff6e6, 0xf47b20, 0x96602f],
   oro: [0xffd98a, 0xf7b32b, 0xffffff],
   fuego: [0xffb52a, 0xff7d1a, 0xff4d14],
   vapor: [0xffffff, 0xfff1d8],
@@ -56,6 +68,8 @@ export class Escena {
     hueco: new Copias(geoHueco(), matMate, 30, true, true),
     vaca: new Copias(geoVaca(), matJuguete, 30, true, true),
     puesto: new Copias(geoPuesto(), matMate, 30, true, true),
+    piedra: new Copias(geoPiedra(), matJuguete, 40, true, true),
+    valla: new Copias(geoValla(), matJuguete, 14, true, true),
     rampa: new Copias(geoRampa(), matMate, 10, true, true),
     pan: new Copias(geoPan(), matTela(pinturaPan()), 120, true, true),
     tinto: new Copias(geoTinto(), matJuguete, 6, true, true),
@@ -64,6 +78,7 @@ export class Escena {
   private sombraOso: THREE.Mesh;
   private chispas: Copias;
   private humo = new Humo(190);
+  private lluvia = new Lluvia();
   private rayos: Copias;
   private aros: Copias;
   private columnas: Copias;
@@ -72,6 +87,7 @@ export class Escena {
   private choqueVaca = new Map<number, { desde: number; salto: number }>();
 
   private vapor: { x: number; y: number; z: number }[] = [];
+  private tierra: { x: number; y: number; z: number }[] = [];
 
   private camX = 0;
   private camY = 0;
@@ -152,7 +168,7 @@ export class Escena {
     this.aros.malla.renderOrder = 2;
     this.columnas.malla.renderOrder = 4;
     for (const c of [this.chispas, this.rayos, this.aros, this.columnas]) this.escena.add(c.malla);
-    this.escena.add(this.humo.malla);
+    this.escena.add(this.humo.malla, this.lluvia.malla);
     for (const c of Object.values(this.copias)) this.escena.add(c.malla);
 
     window.addEventListener('resize', () => this.ajustar());
@@ -189,7 +205,7 @@ export class Escena {
         if (e.objeto.clase === 'vaca') {
           this.espantar(e.objeto, c, 3.4);
           this.soltar('polvo', 12, e.objeto.x, 0.4, e.objeto.s, 5, 0.6);
-        } else this.soltar('fruta', 26, e.objeto.x, 1.2, e.objeto.s, 9, 0.22);
+        } else this.destrozar(e.objeto, 9);
       } else if (e.tipo === 'caida') {
         this.aplaste = 1;
         this.soltar('polvo', 14, c.x, c.y + 0.1, c.s, 4, 0.6);
@@ -197,16 +213,23 @@ export class Escena {
       else if (e.tipo === 'malaCaida') this.golpear(c);
       else if (e.tipo === 'choque') {
         this.golpear(c);
-        if (e.objeto.clase === 'puesto')
-          this.soltar('fruta', 26, e.objeto.x, 1.2, e.objeto.s, 7, 0.22);
+        if (e.objeto.clase !== 'hueco' && e.objeto.clase !== 'vaca') this.destrozar(e.objeto, 7);
         if (e.objeto.clase === 'vaca') this.espantar(e.objeto, c, 1.6);
-      } else if (e.tipo === 'fin') this.trompo = 1;
+      } else if (e.tipo === 'kilometro') this.soltar('oro', 26, c.x, c.y + 1.4, c.s, 8, 0.12);
+      else if (e.tipo === 'fin') this.trompo = 1;
     }
+  }
+
+  /** Cada cosa se rompe en lo que es: fruta, piedras o tablas. */
+  private destrozar(o: Objeto, fuerza: number): void {
+    const clase = o.clase === 'piedra' ? 'piedra' : o.clase === 'valla' ? 'tabla' : 'fruta';
+    this.soltar(clase, 26, o.x, 1.1, o.s, fuerza, clase === 'fruta' ? 0.22 : 0.28);
+    if (clase === 'piedra') this.soltar('polvo', 12, o.x, 0.6, o.s, 4, 0.8);
   }
 
   /** La vaca brinca hacia el lado que tenga más cerca. */
   private espantar(vaca: Objeto, c: Carrera, metros: number): void {
-    const lado = xEn(vaca, c.tiempo) >= c.x ? 1 : -1;
+    const lado = xEn(vaca, c.tiempo, c.s) >= c.x ? 1 : -1;
     this.choqueVaca.set(vaca.id, { desde: this.reloj, salto: lado * metros });
   }
 
@@ -256,6 +279,8 @@ export class Escena {
     this.animarOso(c, enMenu, dt);
     this.animarParticulas(c, enMenu, dt);
     this.moverCamara(c, dt);
+    this.lluvia.malla.position.set(0, 0, 0);
+    this.lluvia.actualizar(enMenu ? 0 : clima(c.s).lluvia, dt, c.s, c.velocidad);
     this.render.render(this.escena, this.camara);
   }
 
@@ -268,7 +293,7 @@ export class Escena {
       const z = -(o.s - c.s);
       if (z > 12) continue;
       if (z < -185) break;
-      const x = xEn(o, c.tiempo);
+      const x = xEn(o, c.tiempo, c.s);
       const copia = this.copias[o.clase];
       switch (o.clase) {
         case 'pan':
@@ -311,6 +336,24 @@ export class Escena {
           if (o.usado) break;
           copia.poner(x, 0, z);
           this.sombras.ponerLibre(x, 0.05, z, 0, 0, 0, 1.75, 1, 1.15);
+          break;
+        case 'piedra': {
+          if (o.usado) break;
+          // Baja rodando por la ladera izquierda y sigue de largo hacia el valle
+          const radio = 0.95;
+          const falta = o.s - c.s;
+          const salta = Math.abs(Math.sin(falta * 0.22)) * 0.35;
+          const y = alturaLado(x) + radio * 0.92 + (falta > 4 ? salta : 0);
+          copia.poner(x, y, z, 0, radio, falta * 0.12 + o.fase, (falta * 0.27) / radio);
+          if (Math.abs(x) < 7) this.sombras.ponerLibre(x, 0.05, z, 0, 0, 0, 1.25, 1, 1.15);
+          if (falta > 0 && falta < 70 && Math.random() < 0.14)
+            this.tierra.push({ x, y: alturaLado(x) + 0.2, z });
+          break;
+        }
+        case 'valla':
+          if (o.usado) break;
+          copia.poner(x, 0, z);
+          this.sombras.ponerLibre(x, 0.05, z, 0, 0, 0, 2.9, 1, 0.7);
           break;
         case 'rampa':
           copia.poner(x, 0, z);
@@ -413,6 +456,8 @@ export class Escena {
     }
     for (const v of this.vapor) this.soltar('vapor', 1, v.x, v.y, c.s - v.z, 0.7, 0.3);
     this.vapor = [];
+    for (const v of this.tierra) this.soltar('polvo', 1, v.x, v.y, c.s - v.z, 1.2, 0.7);
+    this.tierra = [];
     this.chispas.empezar();
     this.humo.empezar();
     this.particulas = this.particulas.filter((p) => (p.vida -= dt) > 0);

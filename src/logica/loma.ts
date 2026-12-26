@@ -1,7 +1,8 @@
-import { CARRILES, GRAVEDAD, RAMPA, VELOCIDAD_BASE, VELOCIDAD_EXTRA } from './constantes';
+import { CARRILES, GRAVEDAD, RAMPA, VELOCIDAD } from './constantes';
 import { crearAzar } from './azar';
+import { METROS, dificultadEn, kilometro, numeroKm, transicion, yaEstreno } from './kilometros';
 
-export type Clase = 'hueco' | 'vaca' | 'puesto' | 'rampa' | 'pan' | 'tinto';
+export type Clase = 'hueco' | 'vaca' | 'puesto' | 'piedra' | 'valla' | 'rampa' | 'pan' | 'tinto';
 
 export interface Objeto {
   id: number;
@@ -31,7 +32,10 @@ export function tiempoVuelo(velocidad: number): number {
 }
 
 export function velocidadObjetivo(s: number, extra: number): number {
-  return VELOCIDAD_BASE + extra + VELOCIDAD_EXTRA * (1 - Math.exp(-s / 1600));
+  const n = numeroKm(s);
+  const impulso = VELOCIDAD.primerKm * Math.min(1, s / 700);
+  const escalones = VELOCIDAD.porKm * (n === 1 ? 0 : n - 2 + transicion(s).mezcla);
+  return Math.min(VELOCIDAD.tope, VELOCIDAD.salida + impulso + escalones) + extra;
 }
 
 const PANES_POR_SALTO = 7;
@@ -43,8 +47,16 @@ export function ubicarEnArco(pan: Objeto, velocidad: number): void {
   pan.y = RAMPA.alto + impulsoSalto(velocidad) * t - (GRAVEDAD * t * t) / 2 + 0.7;
 }
 
-/** Posición lateral de un objeto en un instante. */
-export function xEn(o: Objeto, tiempo: number): number {
+/** Cuánto se corre una piedra de lado por cada metro que falta para llegar a ella. */
+const RUEDA_PIEDRA = 0.27;
+
+/**
+ * Posición lateral de un objeto. Las vacas caminan con el tiempo; las piedras
+ * bajan de la montaña a medida que el oso se acerca, y al cruzarse están justo
+ * en su carril: así se puede prever por dónde van a pasar.
+ */
+export function xEn(o: Objeto, tiempo: number, s: number): number {
+  if (o.clase === 'piedra') return o.usado ? o.x : o.x - (o.s - s) * RUEDA_PIEDRA;
   return o.amplitud === 0 ? o.x : o.x + Math.sin(tiempo * 0.9 + o.fase) * o.amplitud;
 }
 
@@ -94,42 +106,39 @@ export class Loma {
   private crearFila(): void {
     const s = this.siguiente;
     const v = velocidadObjetivo(s, this.extra);
-    const dificultad = Math.min(1, s / 2600);
+    const n = numeroKm(s);
+    const k = kilometro(n);
+    const dificultad = dificultadEn(n);
 
-    if (this.filasSinRampa >= 2 && this.azar() < 0.42) {
+    // Un respiro alrededor de cada arco de kilómetro
+    const enKm = s % METROS;
+    if (enKm > METROS - 8 || (n > 1 && enKm < 34)) {
+      this.siguiente = (enKm < 34 ? n - 1 : n) * METROS + 34;
+      return;
+    }
+
+    // Tras cada salto hay un trecho limpio; más abajo hay menos descansos de esos
+    if (this.filasSinRampa >= 2 + dificultad * 3 && this.azar() < 0.42 - dificultad * 0.12) {
       this.crearRampa(s, v);
       return;
     }
     this.filasSinRampa++;
 
-    let ocupados = 1;
-    if (this.azar() < 0.3 + dificultad * 0.45) ocupados++;
-    if (dificultad > 0.35 && this.azar() < dificultad * 0.4) ocupados++;
-
-    const libre = this.elegirLibre();
-    const otros = [0, 1, 2, 3].filter((c) => c !== libre);
-    for (let i = otros.length - 1; i > 0; i--) {
-      const j = Math.floor(this.azar() * (i + 1));
-      [otros[i], otros[j]] = [otros[j], otros[i]];
-    }
+    // Con el piso mojado el cambio de carril es más corto, porque el carro patina
+    const libre = this.elegirLibre(k.lluvia > 0 ? 1 : 2);
     // La fila va un poco corrida, para que no exista una línea segura entre carriles
     const corrida = (this.azar() - 0.5) * 0.7;
-    for (const carril of otros.slice(0, ocupados)) {
-      const r = this.azar();
-      const x = CARRILES[carril] + corrida;
-      if (r < 0.38) this.poner('hueco', s, x);
-      else if (r < 0.7) {
-        const camina = ocupados === 1 && Math.abs(carril - libre) > 1 && this.azar() < 0.6;
-        this.poner('vaca', s, x, 0, camina ? 1 : 0);
-      } else this.poner('puesto', s, x);
-    }
+    if (yaEstreno('valla', n) && this.azar() < (k.estrena === 'valla' ? 0.5 : 0.16))
+      this.ponerValla(s, libre, corrida, dificultad);
+    else this.ponerObstaculos(s, n, libre, corrida, dificultad);
 
     if (this.azar() < 0.65) {
       for (let i = -2; i <= 2; i++) this.poner('pan', s + i * 2.3, CARRILES[libre], 0.7);
     }
     this.libreAnterior = libre;
 
-    const hueco = Math.max(16, v * (1.3 - dificultad * 0.35));
+    // Segundos entre filas: de 1,7 al comienzo a 0,78 cuando ya va lanzado
+    const hueco = Math.max(16, v * (1.7 - dificultad * 0.92));
     if (s > this.proximoTinto) {
       // Va en el carril libre y con un caminito de panes que lleva hasta él
       const donde = s + hueco / 2 + 7;
@@ -142,9 +151,55 @@ export class Loma {
     this.siguiente = s + hueco;
   }
 
-  /** El carril libre queda a lo sumo a dos carriles del anterior: siempre se alcanza. */
-  private elegirLibre(): number {
-    const opciones = [0, 1, 2, 3].filter((c) => Math.abs(c - this.libreAnterior) <= 2);
+  private ponerObstaculos(
+    s: number,
+    n: number,
+    libre: number,
+    corrida: number,
+    dificultad: number,
+  ): void {
+    const { estrena } = kilometro(n);
+    let ocupados = 1;
+    if (this.azar() < 0.05 + dificultad * 0.95) ocupados++;
+    if (n >= 3 && this.azar() < dificultad * 0.85) ocupados++;
+
+    const otros = [0, 1, 2, 3].filter((c) => c !== libre);
+    for (let i = otros.length - 1; i > 0; i--) {
+      const j = Math.floor(this.azar() * (i + 1));
+      [otros[i], otros[j]] = [otros[j], otros[i]];
+    }
+    const pesos: [Clase, number][] = [
+      ['hueco', 0.38],
+      ['vaca', estrena === 'vaca' ? 1.3 : 0.32],
+      ['puesto', 0.3],
+      ['piedra', !yaEstreno('piedra', n) ? 0 : estrena === 'piedra' ? 1.5 : 0.3],
+    ];
+    const total = pesos.reduce((t, [, p]) => t + p, 0);
+    for (const carril of otros.slice(0, ocupados)) {
+      let r = this.azar() * total;
+      const clase = pesos.find(([, p]) => (r -= p) < 0)?.[0] ?? 'hueco';
+      // Solo camina la vaca que no alcanza a taparle el paso al carril libre
+      const camina =
+        clase === 'vaca' &&
+        ocupados === 1 &&
+        Math.abs(carril - libre) > 1 &&
+        this.azar() < (yaEstreno('vaca', n) ? 0.95 : 0.4);
+      this.poner(clase, s, CARRILES[carril] + corrida, 0, camina ? (n > 1 ? 2.1 : 1) : 0);
+    }
+  }
+
+  /** Cierra dos carriles seguidos; a veces hay otro obstáculo en un tercero. */
+  private ponerValla(s: number, libre: number, corrida: number, dificultad: number): void {
+    const pares = [0, 1, 2].filter((c) => c !== libre && c + 1 !== libre);
+    const c = pares[Math.floor(this.azar() * pares.length)];
+    this.poner('valla', s, (CARRILES[c] + CARRILES[c + 1]) / 2 + corrida);
+    const sobra = [0, 1, 2, 3].find((x) => x !== libre && x !== c && x !== c + 1)!;
+    if (this.azar() < dificultad * 0.7) this.poner('hueco', s, CARRILES[sobra] + corrida);
+  }
+
+  /** El carril libre queda cerca del anterior: siempre se alcanza. */
+  private elegirLibre(salto = 2): number {
+    const opciones = [0, 1, 2, 3].filter((c) => Math.abs(c - this.libreAnterior) <= salto);
     return opciones[Math.floor(this.azar() * opciones.length)];
   }
 

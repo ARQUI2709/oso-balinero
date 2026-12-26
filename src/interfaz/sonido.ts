@@ -23,6 +23,7 @@ export class Sonido {
     tonoG: GainNode;
   } | null = null;
   private ruido: AudioBuffer | null = null;
+  private aguacero: GainNode | null = null;
   private racha = 0;
   private ultimo = 0;
 
@@ -95,6 +96,17 @@ export class Sonido {
     tono.connect(tonoG);
     tono.start();
     this.rodar = { ganancia, filtro, tono, tonoG };
+
+    const agua = ctx.createBufferSource();
+    agua.buffer = this.ruido;
+    agua.loop = true;
+    agua.playbackRate.value = 0.8;
+    const teja = ctx.createBiquadFilter();
+    teja.type = 'highpass';
+    teja.frequency.value = 1700;
+    this.aguacero = canal(0, this.mesa.efectos);
+    agua.connect(teja).connect(this.aguacero);
+    agua.start();
     this.ponerMusica();
   }
 
@@ -152,6 +164,16 @@ export class Sonido {
 
   // ------------------------------------------------------------------ Efectos
 
+  lluvia(fuerza: number): void {
+    this.mover(this.aguacero?.gain, fuerza * 0.12, 0.3);
+  }
+  /** Llegada a un kilómetro: tres notas que suben y una que se queda. */
+  kilometro(): void {
+    [69, 73, 76, 81].forEach((m, i) =>
+      this.nota(hertz(m), hertz(m), i === 3 ? 0.55 : 0.18, 0.2, 'triangle', i * 0.1),
+    );
+    this.nota(hertz(88), hertz(88), 0.5, 0.08, 'sine', 0.3);
+  }
   /** El chirrido de las balineras contra el concreto. */
   rodadura(velocidad: number, enSuelo: boolean): void {
     if (!this.rodar) return;

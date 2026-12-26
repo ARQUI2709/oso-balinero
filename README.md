@@ -14,6 +14,7 @@ Abre el enlace en Safari, toca Compartir y luego "Agregar a inicio".
 - En el aire, desliza hacia arriba o abajo para la voltereta. Si caes derecho, ganas turbo.
 - Recoge panes para mejorar el carro en el taller.
 - Toma el tinto: por unos segundos vas mucho más rápido, nada te detiene y los panes llegan solos.
+- Cada kilómetro cambia algo: vacas sueltas, derrumbe, vía en obra, neblina, aguacero...
 - Con el empujón de una voltereta rompes los puestos de fruta. Las vacas y los huecos, no.
 
 En computador: flechas del teclado.

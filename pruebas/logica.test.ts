@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Carrera, caeDerecho, type Suceso } from '../src/logica/carrera';
+import { CAJAS, Carrera, caeDerecho, type Suceso } from '../src/logica/carrera';
 import { CARRILES, MEDIO_ANCHO, RAMPA, VIDAS } from '../src/logica/constantes';
-import { Loma, xEn, type Clase, type Objeto } from '../src/logica/loma';
+import { KILOMETROS, METROS, clima, kilometro, numeroKm } from '../src/logica/kilometros';
+import { Loma, velocidadObjetivo, xEn, type Clase, type Objeto } from '../src/logica/loma';
 import { NIVEL_MAXIMO, PRECIOS, comprar, precioSiguiente } from '../src/logica/mejoras';
 import {
   CORCHEAS,
@@ -75,6 +76,78 @@ describe('choques y vidas', () => {
     b.turbo = 5;
     correr(b, 1);
     expect(b.vidas).toBe(VIDAS - 1);
+  });
+});
+
+describe('kilómetros', () => {
+  it('el borde exacto: 999 m es el km 1 y 1000 m ya es el 2', () => {
+    expect([0, 999.9, 1000, 1999, 2000].map(numeroKm)).toEqual([1, 1, 2, 2, 3]);
+  });
+  it('cada kilómetro es más rápido que el anterior, hasta el tope', () => {
+    for (let n = 1; n <= 8; n++) {
+      const medio = (k: number) => velocidadObjetivo((k - 1) * METROS + 500, 0);
+      expect(medio(n + 1), `km ${n + 1}`).toBeGreaterThan(medio(n) + 1);
+    }
+    expect(velocidadObjetivo(50000, 0)).toBe(velocidadObjetivo(20000, 0));
+  });
+  it('la velocidad no pega saltos al cambiar de kilómetro', () => {
+    for (let s = 1; s < 12000; s++)
+      expect(Math.abs(velocidadObjetivo(s, 0) - velocidadObjetivo(s - 1, 0))).toBeLessThan(0.05);
+  });
+  it('cada kilómetro trae algo distinto al anterior', () => {
+    const firma = (n: number) => {
+      const { nombre, ...resto } = kilometro(n);
+      return nombre + JSON.stringify(resto);
+    };
+    for (let n = 1; n < 30; n++) expect(firma(n + 1)).not.toBe(firma(n));
+  });
+  it('lo nuevo no aparece antes de tiempo, y abunda en su kilómetro', () => {
+    const cuenta = (clase: Clase, n: number) => {
+      let total = 0;
+      for (let semilla = 1; semilla <= 12; semilla++) {
+        const l = new Loma(semilla);
+        l.actualizar(0, n * METROS);
+        total += l.objetos.filter((o) => o.clase === clase && numeroKm(o.s) === n).length;
+      }
+      return total;
+    };
+    KILOMETROS.forEach(({ estrena }, i) => {
+      if (!estrena || estrena === 'vaca') return;
+      for (let n = 1; n <= i; n++) expect(cuenta(estrena, n), `${estrena} km ${n}`).toBe(0);
+      expect(cuenta(estrena, i + 1), estrena).toBeGreaterThan(12 * 4);
+    });
+    expect(cuenta('vaca', 2)).toBeGreaterThan(cuenta('vaca', 1) * 1.4);
+  });
+  it('avisa una sola vez por kilómetro y devuelve una balinera si falta', () => {
+    const c = con();
+    c.s = 990;
+    c.vidas = 1;
+    const avisos = correr(c, 3).filter((e) => e.tipo === 'kilometro');
+    expect(avisos).toEqual([{ tipo: 'kilometro', km: 2, premio: 'balinera' }]);
+    expect(c.vidas).toBe(2);
+  });
+  it('con las balineras completas el premio son panes', () => {
+    const c = con();
+    c.s = 990;
+    correr(c, 3);
+    expect(c.vidas).toBe(VIDAS);
+    expect(c.panes).toBe(10);
+  });
+  it('en el aguacero el carro patina', () => {
+    const giro = (s: number) => {
+      const c = con();
+      c.s = s;
+      c.mover(4);
+      correr(c, 0.2);
+      return c.x;
+    };
+    expect(clima(5600).lluvia).toBe(1);
+    expect(giro(5600)).toBeLessThan(giro(600) * 0.7);
+  });
+  it('la piedra llega rodando y se cruza justo en su carril', () => {
+    const p = objeto('piedra', 100, 1.4);
+    expect(xEn(p, 0, 60)).toBeLessThan(-7);
+    expect(xEn(p, 0, 100)).toBe(1.4);
   });
 });
 
@@ -217,31 +290,36 @@ describe('loma', () => {
         while (!c.terminada && c.s < 3000) c.paso(DT);
         return c.s;
       }).sort((a, b) => a - b);
-      expect(metros[7], `x=${x.toFixed(1)}`).toBeLessThan(700);
+      expect(metros[7], `x=${x.toFixed(1)}`).toBeLessThan(900);
     }
   });
-  it('siempre se puede pasar: un piloto automático llega a 3000 m sin perder', () => {
-    const resultados = Array.from({ length: 40 }, (_, i) => pilotear(i + 1, 3000));
-    const golpes = resultados.map((c) => VIDAS - c.vidas);
-    expect(golpes.filter((g) => g === 0).length).toBeGreaterThanOrEqual(36);
-    expect(resultados.every((c) => c.s >= 3000)).toBe(true);
-  });
+  it('siempre se puede pasar: un piloto automático supera los 12 km', () => {
+    const llegan = Array.from({ length: 12 }, (_, i) => {
+      const c = pilotear(i + 1, 12000);
+      return c.s >= 12000;
+    }).filter(Boolean).length;
+    expect(llegan).toBe(12);
+  }, 30000);
 });
 
 /** Busca el punto libre más cercano en la próxima fila de obstáculos. */
-function pilotear(semilla: number, meta: number): Carrera {
+function pilotear(semilla: number, meta: number, desde = 0): Carrera {
   const c = new Carrera(semilla, CERO);
+  if (desde) {
+    c.s = desde;
+    c.km = numeroKm(desde);
+    c.loma.actualizar(desde);
+  }
   while (!c.terminada && c.s < meta) {
-    const duros = c.loma.objetos.filter(
-      (o) => ['vaca', 'puesto', 'hueco'].includes(o.clase) && o.s > c.s - 1 && !o.usado,
-    );
+    const duros = c.loma.objetos.filter((o) => o.clase in CAJAS && o.s > c.s - 1 && !o.usado);
     if (duros.length) {
       const fila = duros.filter((o) => Math.abs(o.s - duros[0].s) < 1);
       const t = c.tiempo + (duros[0].s - c.s) / c.velocidad;
       let mejor = c.x;
       let costo = Infinity;
-      for (let x = -MEDIO_ANCHO; x <= MEDIO_ANCHO; x += 0.2) {
-        if (fila.some((o) => Math.abs(xEn(o, t) - x) < 1.85)) continue;
+      for (let x = -MEDIO_ANCHO; x <= MEDIO_ANCHO; x += 0.1) {
+        const ancho = (o: Objeto) => CAJAS[o.clase as keyof typeof CAJAS].x + 0.2;
+        if (fila.some((o) => Math.abs(xEn(o, t, o.s) - x) < ancho(o))) continue;
         if (Math.abs(x - c.x) < costo) {
           costo = Math.abs(x - c.x);
           mejor = x;

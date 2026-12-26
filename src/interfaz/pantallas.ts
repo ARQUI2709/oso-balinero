@@ -1,6 +1,8 @@
 import type { Carrera } from '../logica/carrera';
 import type { Partida } from '../datos/partida';
 import { alPulsar, pantallaCambio } from './botones';
+import { PANES_POR_KM } from '../logica/constantes';
+import { kilometro } from '../logica/kilometros';
 import { NIVEL_MAXIMO, precioSiguiente, type ClaveMejora } from '../logica/mejoras';
 
 export type Pantalla = 'inicio' | 'carrera' | 'pausa' | 'resultado' | 'taller';
@@ -67,8 +69,21 @@ export function pintarHud(c: Carrera): void {
 }
 
 export function avisar(mensaje: string): void {
+  // El anuncio de un kilómetro no se deja tapar por avisos menores
+  if (performance.now() < anuncioHasta) return;
+  el('aviso').classList.remove('anuncio');
   el('aviso').textContent = mensaje;
   repetirAnimacion(el('aviso'));
+}
+let anuncioHasta = 0;
+export function anunciarKm(km: number, premio: 'balinera' | 'panes'): void {
+  const a = el('aviso');
+  a.innerHTML = `<small>Kilómetro ${km}</small>${kilometro(km).nombre}<em>${
+    premio === 'balinera' ? '+1 balinera' : `+${PANES_POR_KM} panes`
+  }</em>`;
+  a.classList.add('anuncio');
+  anuncioHasta = performance.now() + 2300;
+  repetirAnimacion(a);
 }
 
 export function pista(mensaje: string | null): void {
@@ -87,7 +102,8 @@ export function pintarResultado(
   const v = c.volteretas;
   texto(
     'r-record',
-    nuevoRecord ? 'Nunca habías llegado tan abajo.' : `Tu récord es ${metros(p.record)}.`,
+    `Llegaste al kilómetro ${c.km}: ${kilometro(c.km).nombre}.` +
+      (nuevoRecord ? '' : ` Tu récord es ${metros(p.record)}.`),
   );
   texto(
     'r-panes',

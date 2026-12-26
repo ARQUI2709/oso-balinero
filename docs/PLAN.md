@@ -1,6 +1,6 @@
 # En Balines — Plan de desarrollo
 
-Estado: Nivel 10/11 — versión 0.3.1 publicada, en ajustes con lo que David prueba en su iPhone · Última actualización: 2026-12-26
+Estado: Nivel 10/11 — versión 0.4.0 publicada, en ajustes con lo que David prueba en su iPhone · Última actualización: 2026-12-26
 
 ## 1. Misión (aprobado)
 - Problema: los juegos de bajar lomas cansan por la publicidad, la repetición y el progreso que se pierde. Este es uno con identidad colombiana y sin esos problemas.
@@ -50,7 +50,19 @@ flowchart TD
 
 ### Reglas del juego
 - Se empieza con 3 balineras (vidas). Cada choque o mala caída quita una.
-- La velocidad sube con la distancia.
+- Cada kilómetro sube la velocidad, junta más los obstáculos y estrena algo. Un arco lo anuncia y premia con una balinera, o con 10 panes si están completas.
+
+| Km | Nombre | Qué cambia |
+|---|---|---|
+| 1 | A rodar | tranquilo, para calentar |
+| 2 | Vacas sueltas | muchas más vacas, y caminan de lado a lado |
+| 3 | Derrumbe | piedras que bajan rodando de la montaña |
+| 4 | Vía en obra | vallas que cierran dos carriles, de noche |
+| 5 | Neblina | se ve menos de la mitad del camino |
+| 6 | Aguacero | el carro patina al girar |
+| 7 | Todo junto | lluvia, neblina y todos los obstáculos |
+| 8 en adelante | se turnan cuatro | noche de vacas, derrumbe con neblina, obra bajo la lluvia, sin tregua |
+
 - Obstáculos: huecos, vacas y puestos de fruta.
 - El tinto dura 3,6 s o más: arranque inmediato, nada detiene al oso y atrae los panes de todo el camino.
 - La voltereta da un empujón corto (1 s) y 3 panes; solo rompe puestos de fruta.
@@ -126,8 +138,10 @@ Vite + TypeScript + Three.js, git, Prettier y publicación automática (`.github
 | Ahorros de la versión anterior | guardados como buñuelos | pasan a ser panes |
 | Compra | panes exactos / uno menos | compra / no compra |
 | Nivel máximo | nivel 5 | no vende más |
-| Loma pasable | piloto automático, 40 lomas, 3.000 m | siempre llega |
-| Sin línea segura | no girar nunca | se pierde antes de 700 m (mediana) |
+| Loma pasable | piloto automático, 12 lomas, 12 km | siempre llega |
+| Kilómetro | 999 m / 1.000 m | es el 1 / ya es el 2, y avisa una sola vez |
+| Dificultad (medida una vez, no está en las pruebas automáticas) | jugador simulado que reacciona tarde y falla un poco | de unos 5 golpes por minuto en el km 1 a unos 10 o más desde el km 6 |
+| Sin línea segura | no girar nunca | se pierde antes de 900 m (mediana) |
 | Partida dañada | JSON roto, valores negativos | rescata lo válido, no falla |
 
 ## 7. Procesos repetitivos
@@ -139,12 +153,12 @@ Simulación a paso fijo de 1/120 s; la loma se genera por filas y descarta lo qu
 ## 9. Integración
 Recorrido en navegador con toques simulados: inicio → girar → pausa → seguir → resultado → recargar sin conexión.
 
-## 10. Pruebas — 34/34 superadas
+## 10. Pruebas — 43/43 superadas
 Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezcla de la música y confirme la fluidez con sombras.
 
 ## 11. Entrega y mantenimiento
 - URL: https://arqui2709.github.io/oso-balinero/
-- Versión: 0.3.1
+- Versión: 0.4.0
 - Íconos: se redibujan con `herramientas/icono.html` si cambia el oso.
 - Calidad: si el teléfono no alcanza, baja nitidez y luego sombras; si eso no ayuda, la devuelve.
 - Respaldos: el código en GitHub; el progreso vive solo en cada teléfono.
@@ -173,3 +187,4 @@ Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezc
 - 2026-12-26 — Nombre definitivo: **En Balines** — elegido por David
 - 2026-12-26 — El juego crecerá por etapas (regiones) y personajes; la primera es Eje Cafetero — idea de David
 - 2026-12-26 — Repo, enlace y clave de guardado siguen como `oso-balinero` para no perder el progreso
+- 2026-12-26 — La dificultad sube por kilómetros y cada uno cambia algo — idea de David. Al medirlo, antes había menos golpes por kilómetro al avanzar, porque las filas se separaban con la velocidad: corregido

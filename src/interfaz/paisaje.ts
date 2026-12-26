@@ -1,14 +1,19 @@
 import * as THREE from 'three';
+import { METROS, clima, kilometro, numeroKm, transicion, type Luz } from '../logica/kilometros';
+import { Letrero } from './efectos';
 import {
   conSombra,
-  entintarCopias,
   doblar,
+  entintar,
+  entintarCopias,
   matBrillo,
   matMate,
   matMetal,
+  matTela,
   uBorde,
 } from './material';
 import {
+  geoArco,
   geoBanderines,
   geoCafeto,
   geoCasa,
@@ -46,9 +51,10 @@ interface Momento {
   suelo: number;
   fuerzaAmbiente: number;
   montes: [number, number, number];
+  noche: number;
 }
-const MOMENTOS: Momento[] = [
-  {
+const MOMENTOS: Record<Luz, Momento> = {
+  manana: {
     cielo: 0x2f9be0,
     horizonte: 0xcdeef5,
     sol: 0xfff3d6,
@@ -57,8 +63,9 @@ const MOMENTOS: Momento[] = [
     suelo: 0xc4c49a,
     fuerzaAmbiente: 2.3,
     montes: [0x4f9f78, 0x6db4a4, 0x9fd0d6],
+    noche: 0,
   },
-  {
+  tarde: {
     cielo: 0x5a6fc0,
     horizonte: 0xffc98a,
     sol: 0xffb765,
@@ -67,8 +74,9 @@ const MOMENTOS: Momento[] = [
     suelo: 0xb08f6c,
     fuerzaAmbiente: 2,
     montes: [0x7a6a6e, 0xb07f78, 0xe3a283],
+    noche: 0,
   },
-  {
+  noche: {
     cielo: 0x121b4a,
     horizonte: 0x4a5fa0,
     sol: 0xb9ccff,
@@ -77,10 +85,31 @@ const MOMENTOS: Momento[] = [
     suelo: 0x4d5a80,
     fuerzaAmbiente: 1.9,
     montes: [0x27376a, 0x33467f, 0x40558f],
+    noche: 1,
   },
-];
-const LARGO_MOMENTO = 650;
-const CAMBIO = 170;
+  neblina: {
+    cielo: 0xa9c4cb,
+    horizonte: 0xdde9e8,
+    sol: 0xfff6e2,
+    fuerza: 1.7,
+    ambiente: 0xeef6f8,
+    suelo: 0xb8bfa6,
+    fuerzaAmbiente: 2.5,
+    montes: [0x9fbdb8, 0xb6cfcd, 0xcbdedd],
+    noche: 0,
+  },
+  lluvia: {
+    cielo: 0x4c6b84,
+    horizonte: 0x9fb4bf,
+    sol: 0xd5e2ee,
+    fuerza: 1.5,
+    ambiente: 0xcadbe8,
+    suelo: 0x6f7f78,
+    fuerzaAmbiente: 2.1,
+    montes: [0x466a6c, 0x5f8187, 0x7f9ca6],
+    noche: 0.25,
+  },
+};
 
 function lienzo(ancho: number, alto: number, pintar: (c: CanvasRenderingContext2D) => void) {
   const l = document.createElement('canvas');
@@ -232,7 +261,11 @@ export class Copias {
 }
 
 export class Paisaje {
+  private mojado = new THREE.Color();
   private camino = texturaCamino();
+  private matVia = doblar(new THREE.MeshLambertMaterial({ map: this.camino }));
+  private arco = new THREE.Mesh(geoArco(), matMate);
+  private letrero = new Letrero(matTela);
   private pasto = texturaPasto();
   private sol = new THREE.DirectionalLight(0xffffff, 2.5);
   private ambiente = new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.6);
@@ -282,16 +315,18 @@ export class Paisaje {
       franja([-90, -45, -24, -13, -7.2, 7.2, 13, 24, 45, 90], 0, 11, 11),
       doblar(new THREE.MeshLambertMaterial({ map: this.pasto })),
     );
-    const via = new THREE.Mesh(
-      franja([-ORILLA, 0, ORILLA], 0.015, 12, ORILLA * 2),
-      doblar(new THREE.MeshLambertMaterial({ map: this.camino })),
-    );
+    const via = new THREE.Mesh(franja([-ORILLA, 0, ORILLA], 0.015, 12, ORILLA * 2), this.matVia);
     for (const m of [suelo, via]) {
       m.frustumCulled = false;
       m.receiveShadow = true;
       escena.add(m);
     }
     this.cafetos.malla.receiveShadow = true;
+
+    this.arco.frustumCulled = false;
+    this.letrero.malla.position.set(0, 10.9, 0.2);
+    this.arco.add(this.letrero.malla);
+    escena.add(entintar(this.arco, 'fina'));
 
     this.crearCielo(escena);
     this.nubes = this.crearNubes(escena);
@@ -434,21 +469,36 @@ export class Paisaje {
     this.montes.forEach((m, i) => (m.position.x = -curva * (26000 - i * 7000)));
     this.nubes.position.x = Math.sin(tiempo * 0.02) * 40 - curva * 9000;
     this.ponerLuz(s);
+    this.ponerArco(s);
     this.sembrar(s);
   }
 
+  /** Un solo arco que se muda al siguiente kilómetro cuando ya pasó. */
+  private ponerArco(s: number): void {
+    const n = numeroKm(s - 14) + 1;
+    const z = -((n - 1) * METROS - s);
+    this.arco.visible = z > -VISIBLE;
+    this.arco.position.z = z;
+    this.letrero.escribir(n, kilometro(n).nombre);
+  }
+
   private ponerLuz(s: number): void {
-    const f = s / LARGO_MOMENTO;
-    const i = Math.floor(f);
-    const mezcla = Math.max(0, (f - i) * LARGO_MOMENTO - (LARGO_MOMENTO - CAMBIO)) / CAMBIO;
-    const a = MOMENTOS[i % 3];
-    const b = MOMENTOS[(i + 1) % 3];
+    const { antes, ahora, mezcla } = transicion(s);
+    const { neblina, lluvia } = clima(s);
+    const a = MOMENTOS[antes.luz];
+    const b = MOMENTOS[ahora.luz];
     const color = (c: THREE.Color, x: number, y: number) => c.set(x).lerp(auxiliar.set(y), mezcla);
     const num = (x: number, y: number) => x + (y - x) * mezcla;
     color(this.cieloU.uAlto.value, a.cielo, b.cielo);
     color(this.cieloU.uBajo.value, a.horizonte, b.horizonte);
     color(this.cieloU.uSol.value, a.sol, b.sol);
-    this.cieloU.uNoche.value = num(i % 3 === 2 ? 1 : 0, (i + 1) % 3 === 2 ? 1 : 0);
+    this.cieloU.uSol.value.lerp(this.cieloU.uBajo.value, Math.max(neblina * 0.7, lluvia * 0.95));
+    this.cieloU.uNoche.value = num(a.noche, b.noche);
+    // Con neblina se ve lo justo para reaccionar
+    this.niebla.near = 75 - 57 * neblina - 25 * lluvia * (1 - neblina);
+    this.niebla.far = 178 - 100 * neblina - 38 * lluvia * (1 - neblina);
+    this.mojado.setScalar(1 - 0.3 * lluvia);
+    this.matVia.color.copy(this.mojado);
     this.niebla.color.copy(this.cieloU.uBajo.value);
     color(this.sol.color, a.sol, b.sol);
     this.sol.intensity = num(a.fuerza, b.fuerza);
@@ -461,9 +511,11 @@ export class Paisaje {
     this.matNube.color
       .set(0xffffff)
       .lerp(this.cieloU.uBajo.value, 0.35 + this.cieloU.uNoche.value * 0.5);
-    this.montes.forEach((m, k) =>
-      color(m.material.uniforms.uColor.value, a.montes[k], b.montes[k]),
-    );
+    this.montes.forEach((m, k) => {
+      const c = m.material.uniforms.uColor.value as THREE.Color;
+      color(c, a.montes[k], b.montes[k]);
+      c.lerp(this.cieloU.uBajo.value, neblina * 0.8);
+    });
   }
 
   private sembrar(s: number): void {
@@ -516,7 +568,9 @@ export class Paisaje {
         this.matas[flor].poner(x, 0, -(k * 2.1 - s), k * 1.3, 0.8 + fijo(k, 31) * 0.6);
       }
     for (let k = Math.max(0, Math.floor((s - ATRAS) / 160)); k * 160 + 36 < s + VISIBLE; k++)
-      this.banderines.poner(0, 0, -(k * 160 + 36 - s));
+      // Sin banderines encima del arco del kilómetro
+      if (Math.abs(((k * 160 + 36 + 500) % METROS) - 500) > 20)
+        this.banderines.poner(0, 0, -(k * 160 + 36 - s));
     for (const c of todas) c.terminar();
   }
 

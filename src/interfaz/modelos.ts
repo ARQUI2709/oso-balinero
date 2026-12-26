@@ -485,3 +485,85 @@ export function geoMata(flor: number) {
   }
   return unir(g);
 }
+
+/** Piedra de derrumbe: redonda pero golpeada, con vetas de tierra. */
+export function geoPiedra() {
+  const g = new THREE.IcosahedronGeometry(1, 2);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const bulto =
+      0.09 * Math.sin(v.x * 4 + 1) * Math.sin(v.y * 3.4) +
+      0.07 * Math.sin(v.z * 5.2 + v.x * 2) +
+      0.05 * Math.sin(v.y * 8 + v.z * 3);
+    v.multiplyScalar(1 + bulto);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  const piedra = pieza(g, 0x8f8378);
+  // Manchas pintadas: tierra húmeda por un lado y musgo por el otro
+  const c = piedra.attributes.color;
+  const q = piedra.attributes.position;
+  const tonos = [0x8f8378, 0x7a6a5c, 0xa89b8d, 0x9a6a3c].map((h) => new THREE.Color(h));
+  for (let i = 0; i < q.count; i += 3) {
+    const n = Math.sin(q.getX(i) * 5.1 + q.getY(i) * 3.3) + Math.sin(q.getZ(i) * 4.7);
+    const t = tonos[n > 1 ? 2 : n < -1 ? 1 : n < -0.55 ? 3 : 0];
+    for (let k = 0; k < 3; k++) c.setXYZ(i + k, t.r, t.g, t.b);
+  }
+  return piedra;
+}
+
+/** Valla de obra de lado a lado de dos carriles, con conos y luz. */
+export function geoValla() {
+  const NARANJA = 0xf47b20;
+  const BLANCO = 0xfff6e6;
+  const g: THREE.BufferGeometry[] = [];
+  for (const y of [0.52, 0.94]) {
+    g.push(pieza(caja(4.7, 0.27, 0.09), BLANCO, { p: [0, y, 0] }));
+    for (let i = -5; i <= 5; i++)
+      g.push(
+        pieza(caja(0.2, 0.33, 0.1), NARANJA, {
+          p: [i * 0.43, y, 0],
+          r: [0, 0, -0.55],
+          e: [1, 0.96, 1.04],
+        }),
+      );
+  }
+  for (const x of [-1.95, 1.95])
+    for (const l of [-1, 1])
+      g.push(
+        pieza(caja(0.11, 1.22, 0.09), MADERA_OSCURA, {
+          p: [x, 0.56, l * 0.24],
+          r: [l * 0.4, 0, 0],
+        }),
+      );
+  for (const x of [-1.95, 1.95])
+    g.push(
+      pieza(cil(0.12, 0.14, 0.12, 12), 0x3a3230, { p: [x, 1.17, 0] }),
+      pieza(esfera(12), 0xffc22e, { p: [x, 1.31, 0], e: [0.15, 0.17, 0.15] }),
+    );
+  for (const x of [-2.62, 2.62])
+    g.push(
+      pieza(caja(0.52, 0.06, 0.52), 0xd9601a, { p: [x, 0.04, 0.1] }),
+      pieza(cil(0.06, 0.2, 0.68, 16), NARANJA, { p: [x, 0.4, 0.1] }),
+      pieza(cil(0.105, 0.15, 0.17, 16), BLANCO, { p: [x, 0.44, 0.1], e: 1.03 }),
+    );
+  return unir(g);
+}
+
+/** Arco de guadua que marca cada kilómetro. El letrero va aparte porque cambia. */
+export function geoArco() {
+  const g: THREE.BufferGeometry[] = [];
+  for (const x of [-7.7, 7.7]) {
+    for (const d of [-0.22, 0.22]) {
+      g.push(pieza(cil(0.13, 0.15, 13.4, 9), GUADUA, { p: [x + d, 6.7, 0] }));
+      for (let y = 1.4; y < 13; y += 1.9)
+        g.push(pieza(cil(0.17, 0.17, 0.12, 9), 0x8d8636, { p: [x + d, y, 0] }));
+    }
+    g.push(pieza(esfera(12), ROJO, { p: [x, 13.6, 0], e: 0.32 }));
+  }
+  for (const y of [9.3, 12.5])
+    g.push(pieza(cil(0.13, 0.13, 15.8, 9), GUADUA, { p: [0, y, 0], r: [0, 0, PI / 2] }));
+  return unir(g);
+}
