@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { conSombra, doblar, matBrillo, matJuguete, matMate, matMetal, uBorde } from './material';
+import {
+  conSombra,
+  doblar,
+  matBrillo,
+  matJuguete,
+  matMate,
+  matMetal,
+  matOso,
+  uBorde,
+} from './material';
 import {
   geoBanderines,
   geoCafeto,
@@ -442,7 +451,7 @@ export class Paisaje {
     color(this.ambiente.groundColor, a.suelo, b.suelo);
     this.ambiente.intensity = num(a.fuerzaAmbiente, b.fuerzaAmbiente);
     const reflejo = 1 - this.cieloU.uNoche.value * 0.5;
-    matJuguete.envMapIntensity = 0.3 * reflejo;
+    matJuguete.envMapIntensity = matOso.envMapIntensity = 0.3 * reflejo;
     matMetal.envMapIntensity = 0.8 * reflejo;
     uBorde.value.copy(this.cieloU.uBajo.value).lerp(this.cieloU.uSol.value, 0.5);
     this.matNube.color

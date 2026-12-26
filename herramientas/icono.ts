@@ -5,10 +5,11 @@
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { matJuguete, matMetal, uBorde } from '../src/interfaz/material';
+import { matJuguete, matMetal, matOso, uBorde } from '../src/interfaz/material';
 import { crearPersonaje } from '../src/interfaz/personaje';
 
-const corte = Number(new URLSearchParams(location.search).get('corte') ?? 1);
+const opcion = (n: string, d: number) => Number(new URLSearchParams(location.search).get(n) ?? d);
+const corte = opcion('corte', 1);
 const lado = 1024;
 const render = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 render.setPixelRatio(2);
@@ -17,10 +18,10 @@ document.body.append(render.domElement);
 render.shadowMap.enabled = true;
 
 const escena = new THREE.Scene();
-matJuguete.envMap = matMetal.envMap = new THREE.PMREMGenerator(render).fromScene(
-  new RoomEnvironment(),
-  0.04,
-).texture;
+matJuguete.envMap =
+  matOso.envMap =
+  matMetal.envMap =
+    new THREE.PMREMGenerator(render).fromScene(new RoomEnvironment(), 0.04).texture;
 uBorde.value.set(0xfff0c8);
 
 // Fondo: sol mostaza con rayos sobre cielo azul
@@ -59,14 +60,18 @@ sol.shadow.mapSize.set(2048, 2048);
 Object.assign(sol.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
 escena.add(sol, new THREE.HemisphereLight(0xffffff, 0xffc890, 1.9));
 
-const { raiz, cabeza } = crearPersonaje();
-raiz.rotation.y = Math.PI + 0.35;
+const t0 = performance.now();
+const { raiz, cabeza, brazos } = crearPersonaje();
+Object.assign(window, { demora: performance.now() - t0 });
+raiz.rotation.y = Math.PI + opcion('giro', 0.35);
+brazos.rotation.x = opcion('brazos', 0);
 cabeza.rotation.set(-0.02, 0.05, 0.08);
 escena.add(raiz);
 
 const camara = new THREE.PerspectiveCamera(20 / corte, 1, 0.1, 50);
 // El mundo se inclina con la distancia; la cámara compensa mirando un poco abajo
 camara.position.set(0, 2.05, 6.4);
-camara.lookAt(-0.03, corte > 1.1 ? 2.13 : 1.95, 0);
+if (opcion('bajo', 0)) camara.lookAt(0, 0.5, 0);
+else camara.lookAt(-0.03, corte > 1.1 ? 2.1 : corte < 0.7 ? 1.35 : 1.95, 0);
 render.render(escena, camara);
 document.title = 'listo';

@@ -4,6 +4,7 @@ import { CARRILES, MEDIO_ANCHO, RAMPA, VIDAS } from '../src/logica/constantes';
 import { Loma, xEn, type Clase, type Objeto } from '../src/logica/loma';
 import { NIVEL_MAXIMO, PRECIOS, comprar, precioSiguiente } from '../src/logica/mejoras';
 import { SECCION_A, SECCION_B, crearPartitura, leerCompas } from '../src/logica/partitura';
+import { esculpirOso } from '../src/interfaz/oso';
 import { guardarPartida, leerPartida, partidaNueva } from '../src/datos/partida';
 
 const CERO = { balineras: 0, timon: 0, termo: 0 };
@@ -269,5 +270,29 @@ describe('tinto', () => {
         expect(duros.some((o) => Math.abs(o.x - t.x) < 1.7)).toBe(false);
       }
     }
+  });
+});
+
+describe('figura del oso', () => {
+  it('es una sola pieza cerrada, sin huecos ni partes sueltas', () => {
+    const { posicion, indice } = esculpirOso();
+    const total = posicion.length / 3;
+    const padre = Array.from({ length: total }, (_, i) => i);
+    const raiz = (i: number): number => {
+      while (padre[i] !== i) i = padre[i] = padre[padre[i]];
+      return i;
+    };
+    const aristas = new Map<string, number>();
+    for (let t = 0; t < indice.length; t += 3)
+      for (let e = 0; e < 3; e++) {
+        const a = indice[t + e];
+        const b = indice[t + ((e + 1) % 3)];
+        padre[raiz(a)] = raiz(b);
+        const k = a < b ? `${a}-${b}` : `${b}-${a}`;
+        aristas.set(k, (aristas.get(k) ?? 0) + 1);
+      }
+    expect(new Set(padre.map((_, i) => raiz(i))).size).toBe(1);
+    expect([...aristas.values()].every((n) => n % 2 === 0)).toBe(true);
+    expect(indice.length / 3).toBeLessThan(25000);
   });
 });

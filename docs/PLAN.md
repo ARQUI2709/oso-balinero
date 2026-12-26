@@ -1,6 +1,6 @@
 # Oso Balinero (nombre provisional) — Plan de desarrollo
 
-Estado: Nivel 10/11 — primera versión aprobada por David en iPhone; versión 0.2 con acabado, música e íconos · Última actualización: 2026-12-26
+Estado: Nivel 10/11 — primera versión aprobada por David en iPhone; versión 0.2.1 con acabado, música e íconos · Última actualización: 2026-12-26
 
 ## 1. Misión (aprobado)
 - Problema: los juegos de bajar lomas cansan por la publicidad, la repetición y el progreso que se pierde. Este es uno con identidad colombiana y sin esos problemas.
@@ -133,12 +133,12 @@ Simulación a paso fijo de 1/120 s; la loma se genera por filas y descarta lo qu
 ## 9. Integración
 Recorrido en navegador con toques simulados: inicio → girar → pausa → seguir → resultado → recargar sin conexión.
 
-## 10. Pruebas — 26/26 superadas
+## 10. Pruebas — 27/27 superadas
 Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezcla de la música y confirme la fluidez con sombras.
 
 ## 11. Entrega y mantenimiento
 - URL: https://arqui2709.github.io/oso-balinero/
-- Versión: 0.2.0
+- Versión: 0.2.1
 - Íconos: se redibujan con `herramientas/icono.html` si cambia el oso.
 - Calidad: si el teléfono no alcanza, baja nitidez y luego sombras; si eso no ayuda, la devuelve.
 - Respaldos: el código en GitHub; el progreso vive solo en cada teléfono.
@@ -157,3 +157,5 @@ Primera versión revisada por David en su iPhone. Pendiente: que escuche la mezc
 - 2026-12-26 — Música original (parranda en sol mayor, 71 s) hecha por código, sin archivos ni licencias — pedido de David
 - 2026-12-26 — El tinto lleva columna de luz, rayo, camino de buñuelos y una pista la primera vez — no se entendía que se recogía
 - 2026-12-26 — Nombre por definir — David duda de "Oso Balinero"
+- 2026-12-26 — El oso pasa a ser una sola figura esculpida (`oso.ts`) con cara, pechera y patas pintadas; antes eran piezas sueltas y se veía extraño — pedido de David
+- 2026-12-26 — Balineras rehechas como rodamientos: aro macizo, canal oscura y nueve bolas — parecían ruedas de radios

@@ -4,7 +4,7 @@ import { RAMPA } from '../logica/constantes';
 import { xEn } from '../logica/loma';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Humo, texturaAro, texturaRayoLuz, texturaSombra } from './efectos';
-import { doblar, matBrillo, matJuguete, matMate, matMetal, uCurva } from './material';
+import { doblar, matBrillo, matJuguete, matMate, matMetal, matOso, uCurva } from './material';
 import { geoBunuelo, geoHueco, geoPuesto, geoRampa, geoRayo, geoTinto, geoVaca } from './modelos';
 import { Copias, Paisaje } from './paisaje';
 import { RADIO_RUEDA, crearPersonaje } from './personaje';
@@ -97,7 +97,10 @@ export class Escena {
     this.render.shadowMap.enabled = true;
     this.render.shadowMap.type = THREE.PCFShadowMap;
     const ambiente = new THREE.PMREMGenerator(this.render);
-    matJuguete.envMap = matMetal.envMap = ambiente.fromScene(new RoomEnvironment(), 0.04).texture;
+    matJuguete.envMap =
+      matOso.envMap =
+      matMetal.envMap =
+        ambiente.fromScene(new RoomEnvironment(), 0.04).texture;
     ambiente.dispose();
     this.paisaje = new Paisaje(this.escena);
 
@@ -342,12 +345,12 @@ export class Escena {
 
     raiz.scale.set(1 + this.aplaste * 0.14, 1 - this.aplaste * 0.2, 1 + this.aplaste * 0.1);
     oso.rotation.z = -this.lado * 0.2;
-    eje.rotation.y = -this.lado * 0.55 + this.menu * Math.sin(t * 1.3) * 0.12;
+    eje.rotation.y = -this.lado * 0.55 + this.menu * (0.42 + Math.sin(t * 1.3) * 0.1);
     if (rodando) for (const r of ruedas) r.rotation.x -= (c.velocidad * dt) / RADIO_RUEDA;
 
     const volando = c.enSuelo ? 0 : 1;
     brazos.rotation.x = suave(brazos.rotation.x, volando * 0.9 + (c.turbo > 0 ? 0.35 : 0), 10, dt);
-    brazos.position.y = 1.02 + volando * 0.08;
+
     const respira = Math.sin(t * 2.4) * 0.012 * this.menu;
     oso.scale.set(1 - respira, 1 + respira, 1 - respira);
     cabeza.rotation.set(

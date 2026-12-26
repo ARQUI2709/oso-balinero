@@ -73,9 +73,15 @@ export const matJuguete = doblar(
   new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.3 }),
   0.3,
 );
+/** La pintura del oso (map) la pone personaje.ts al esculpirlo. */
+export const matOso = doblar(
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, envMapIntensity: 0.3 }),
+  0.28,
+);
 export const matMetal = doblar(
   new THREE.MeshStandardMaterial({
     vertexColors: true,
+    side: THREE.DoubleSide,
     roughness: 0.28,
     metalness: 0.8,
     envMapIntensity: 1.7,
